@@ -30,23 +30,6 @@
             </div>
           </template>
 
-          <!-- RECHAZADA -->
-          <template v-else-if="rechazada && !creando">
-            <div class="estado-card rech">
-              <div class="ec-ic rech"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg></div>
-              <div class="ec-t">Carga rechazada</div>
-              <div class="ec-s" v-if="rechazada.motivoRechazo">Motivo: <b>{{ rechazada.motivoRechazo }}</b></div>
-              <div class="ec-s" v-else>El administrador rechazó la carga. Corrígela y vuelve a enviarla.</div>
-              <div class="ec-resumen">
-                <div class="ecr" v-for="l in rechazada.lineas" :key="l.id">
-                  <span class="ecr-nm">{{ l.productoNombre }}</span>
-                  <span class="ecr-q">{{ fmtQty(l.cantidadCargada) }}</span>
-                </div>
-              </div>
-              <button class="primary" @click="corregirRechazada">Corregir y reenviar</button>
-            </div>
-          </template>
-
           <!-- Con carga ABIERTA -->
           <template v-else-if="carga">
             <div class="hero">
@@ -106,13 +89,9 @@
             </button>
           </template>
 
-          <!-- Creando/corrigiendo carga -->
+          <!-- Creando carga -->
           <template v-else-if="creando">
-            <div v-if="rechazada" class="corrigiendo">
-              <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-              Corrige las cantidades y reenvía a autorizar.
-            </div>
-            <div class="eyebrow">{{ rechazada ? 'Corrige tu carga' : 'Selecciona lo que cargas' }}</div>
+            <div class="eyebrow">Selecciona lo que cargas</div>
             <div v-for="p in productos" :key="p.id" class="cat col">
               <div class="crow">
                 <div class="emoji"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l9-4.5 9 4.5v9l-9 4.5-9-4.5v-9z"/><path d="M3 7.5l9 4.5 9-4.5"/><path d="M12 12v9"/></svg></div>
@@ -138,7 +117,7 @@
               <div class="dual">
               <button class="ghost" @click="cancelarCreacion">Cancelar</button>
               <button class="primary" :disabled="enviando || totalNueva===0" @click="enviarCarga">
-                {{ enviando ? 'Enviando…' : (rechazada ? `Reenviar (${totalNueva})` : `Enviar a autorizar (${totalNueva})`) }}
+                {{ enviando ? 'Enviando…' : `Enviar a autorizar (${totalNueva})` }}
               </button>
               </div>
             </div>
@@ -174,6 +153,21 @@
                 <div class="u">MXN / pza</div>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aviso: la última carga fue rechazada (se muestra una sola vez) -->
+      <div v-if="rechazada" class="corte-bg" role="dialog" aria-modal="true" aria-labelledby="rech-t">
+        <div class="corte-modal">
+          <div class="cm-ic rech"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg></div>
+          <div class="cm-t" id="rech-t">Tu carga fue rechazada</div>
+          <div class="cm-s" v-if="rechazada.motivoRechazo">Motivo: <b>{{ rechazada.motivoRechazo }}</b></div>
+          <div class="cm-s" v-else>El administrador rechazó la carga que enviaste.</div>
+          <div class="cm-s">Puedes armar una carga nueva y mandarla a autorizar.</div>
+          <div class="cm-actions">
+            <button class="cm-cancel" @click="cerrarAvisoRechazo(false)">Cerrar</button>
+            <button class="cm-ok" @click="cerrarAvisoRechazo(true)">Armar carga nueva</button>
           </div>
         </div>
       </div>
@@ -278,11 +272,18 @@ function cancelarCreacion() {
   creando.value = false
   Object.keys(nueva).forEach((k) => delete nueva[k])
 }
-// Precarga las cantidades de la carga rechazada para corregir
-function corregirRechazada() {
-  Object.keys(nueva).forEach((k) => delete nueva[k])
-  rechazada.value.lineas.forEach((l) => { nueva[l.productoId] = l.cantidadCargada })
-  creando.value = true; tab.value = 1
+// Las cargas rechazadas solo se avisan una vez por dispositivo; luego el repartidor arma otra
+const CLAVE_RECHAZOS = 'cargasRechazadasVistas'
+function rechazosVistos() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_RECHAZOS) || '[]') } catch { return [] }
+}
+function cerrarAvisoRechazo(armarNueva) {
+  if (rechazada.value) {
+    const vistos = [...rechazosVistos().filter((id) => id !== rechazada.value.id), rechazada.value.id].slice(-20)
+    try { localStorage.setItem(CLAVE_RECHAZOS, JSON.stringify(vistos)) } catch { /* noop */ }
+  }
+  rechazada.value = null
+  if (armarNueva) iniciarCreacion()
 }
 async function cargarCarga() {
   cargaCargando.value = true; error.value = ''
@@ -297,12 +298,13 @@ async function cargarCarga() {
     } catch (e) {
       if (e.response?.status !== 404) throw e
     }
-    // 2) Buscar pendiente o rechazada en el listado del repartidor
+    // 2) Buscar pendiente; avisar del rechazo solo si es la carga más reciente y no se ha visto
     const { data } = await http.get('/cargas', { params: { repartidorId: auth.usuarioId, tamano: 10 } })
-    const activa = (data.items || []).find((c) => c.estado === 'PendienteAutorizacion')
-    const rech = (data.items || []).find((c) => c.estado === 'Rechazada')
+    const items = data.items || []
+    const activa = items.find((c) => c.estado === 'PendienteAutorizacion')
+    const ultima = items[0]
     if (activa) pendiente.value = activa
-    else if (rech) rechazada.value = rech
+    else if (ultima?.estado === 'Rechazada' && !rechazosVistos().includes(ultima.id)) rechazada.value = ultima
   } catch (e) {
     error.value = e.response?.data?.mensaje || 'No se pudo cargar.'
   } finally { cargaCargando.value = false }
@@ -319,18 +321,14 @@ function construirLineas() {
     return { productoId: Number(productoId), cantidad: cantidad * factor }
   })
 }
-// Enviar a autorizar (carga nueva) o reenviar (carga rechazada corregida)
+// Enviar la carga nueva a autorizar
 async function enviarCarga() {
   error.value = ''
   const lineas = construirLineas()
   if (!lineas.length) return
   enviando.value = true
   try {
-    if (rechazada.value) {
-      await http.put(`/cargas/${rechazada.value.id}/reenviar`, { repartidorId: auth.usuarioId, lineas })
-    } else {
-      await http.post('/cargas', { repartidorId: auth.usuarioId, lineas })
-    }
+    await http.post('/cargas', { repartidorId: auth.usuarioId, lineas })
     Object.keys(nueva).forEach((k) => delete nueva[k])
     creando.value = false
     await cargarCarga()
@@ -389,8 +387,6 @@ onIonViewWillEnter(() => { if (!cargaCargando.value) cargarCarga() })
 .ec-val { font-size: 13.5px; color: var(--muted); font-weight: 600; }
 .ec-val b { font-family: "Bricolage Grotesque"; color: var(--ink); font-size: 16px; }
 .estado-card .primary { margin-top: 18px; width: 100%; }
-.corrigiendo { display: flex; align-items: center; gap: 9px; background: var(--clay-soft); border: 1px solid #EAC9BC; border-radius: 13px; padding: 11px 13px; margin: 8px 0 4px; font-size: 12.5px; font-weight: 600; color: #8A3D28; }
-.corrigiendo svg { width: 17px; height: 17px; stroke: var(--clay); fill: none; stroke-width: 2.2; flex: 0 0 auto; }
 /* hero */
 .hero { background: linear-gradient(155deg,var(--pine),var(--pine-deep)); border-radius: 24px; padding: 20px; color: #fff; position: relative; overflow: hidden; box-shadow: 0 20px 40px -22px rgba(10,63,51,.9); }
 .hero::before { content: ""; position: absolute; inset: 0; background: radial-gradient(140px 140px at 90% 8%,rgba(232,151,46,.28),transparent 70%); }
@@ -464,7 +460,7 @@ onIonViewWillEnter(() => { if (!cargaCargando.value) cargarCarga() })
 .cerrar { width: 100%; margin-top: 0; border: none; border-radius: 15px; padding: 15px; background: var(--ink); color: #fff; font-family: "Bricolage Grotesque"; font-weight: 700; font-size: 15px; cursor: pointer; }
 .cerrar:disabled { opacity: .5; }
 .dual { display: flex; gap: 10px; margin-top: 14px; }
-.enviar-bar { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5; margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 10px 12px 12px; box-shadow: 0 14px 30px -12px rgba(0,0,0,.35); }
+.enviar-bar { position: sticky; bottom: calc(var(--offset-bottom, 0px) + 10px); z-index: 5; margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 10px 12px 12px; box-shadow: 0 14px 30px -12px rgba(0,0,0,.35); }
 .enviar-bar.lista { border-color: var(--pine); }
 .enviar-bar .dual { margin-top: 8px; }
 .enviar-res { font-size: 12.5px; color: var(--muted); font-weight: 600; text-align: center; }
@@ -487,6 +483,8 @@ onIonViewWillEnter(() => { if (!cargaCargando.value) cargarCarga() })
 .cm-ic { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 16px; display: grid; place-items: center; background: var(--pine-tint); }
 .cm-ic.warn { background: #FEF3C7; }
 .cm-ic.warn svg { stroke: #D97706; }
+.cm-ic.rech { background: var(--clay-soft); }
+.cm-ic.rech svg { stroke: var(--clay); }
 .cm-ic svg { width: 30px; height: 30px; stroke: var(--pine); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .cm-t { font-family: "Bricolage Grotesque"; font-weight: 700; font-size: 21px; letter-spacing: -.01em; }
 .cm-s { font-size: 13.5px; color: var(--muted); font-weight: 500; margin-top: 9px; line-height: 1.5; }
