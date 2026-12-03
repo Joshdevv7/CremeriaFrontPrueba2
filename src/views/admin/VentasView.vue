@@ -267,6 +267,7 @@ import ExitoOverlay from '@/components/ExitoOverlay.vue'
 import { imprimirTicketVenta } from '@/services/printer'
 import PrecioEspecial from '@/components/PrecioEspecial.vue'
 import { precioAplicado, precioEspecialValido, datosPrecioEspecial } from '@/utils/precioEspecial'
+import { importeLinea, sumarImportes } from '@/utils/dinero'
 
 const emit = defineEmits(['ctx'])
 const anchoMovil = window.matchMedia('(max-width: 900px)')
@@ -340,8 +341,7 @@ function inc(p) { cant[p.id] = Math.min((cant[p.id] || 0) + 1, maxUnidad(p)) }
 function dec(p) { if (cant[p.id] > 0) cant[p.id]-- }
 
 const total = computed(() => {
-  const importe = lineasActivas.value.reduce((s, id) => s + (cant[id] || 0) * precioL(pmap.value[id]), 0)
-  return Math.round(importe * 100) / 100
+  return sumarImportes(lineasActivas.value.map((id) => importeLinea(cant[id] || 0, precioL(pmap.value[id]))))
 })
 
 const metodosBase = [

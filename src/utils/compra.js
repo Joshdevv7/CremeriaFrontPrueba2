@@ -1,3 +1,5 @@
+import { fraccionDecimal, redondearMitadArriba } from './dinero.js'
+
 export function cantidadCompra(valor) {
   const cantidad = Number(valor)
   return Number.isFinite(cantidad) ? Math.max(0, cantidad) : 0
@@ -24,28 +26,6 @@ export function convertirCostoCompra(valor, factorOrigen, factorDestino) {
   // The API accepts eight decimal places. Keep the original captured cost in
   // the editor so repeated presentation changes never accumulate rounding.
   return Number((Number(valor) * factorDestino / factorOrigen).toFixed(8))
-}
-
-function fraccionDecimal(valor) {
-  const numero = Number(valor)
-  if (!Number.isFinite(numero)) return [0n, 1n]
-  const [coeficiente, exponente = '0'] = String(numero).split('e')
-  const [entero, decimales = ''] = coeficiente.split('.')
-  const numerador = BigInt(entero + decimales)
-  const escala = decimales.length - Number(exponente)
-  return escala < 0
-    ? [numerador * 10n ** BigInt(-escala), 1n]
-    : [numerador, 10n ** BigInt(escala)]
-}
-
-function redondearMitadArriba(numerador, denominador) {
-  // Same as decimal MidpointRounding.AwayFromZero: half a unit always rounds
-  // away from zero, like Excel and invoices (1.245 kg × $165 = $205.43).
-  const signo = numerador < 0n ? -1n : 1n
-  const absoluto = numerador * signo
-  const entero = absoluto / denominador
-  const subir = (absoluto % denominador) * 2n >= denominador
-  return signo * (entero + (subir ? 1n : 0n))
 }
 
 export function subtotalCompraCentavos(cantidad, costo) {

@@ -412,6 +412,7 @@ import http from '@/api/http'
 import PrecioEspecial from '@/components/PrecioEspecial.vue'
 import AuditoriaPrecios from '@/components/AuditoriaPrecios.vue'
 import { precioAplicado, precioEspecialValido, datosPrecioEspecial, cargarPrecioEspecial } from '@/utils/precioEspecial'
+import { importeLinea, sumarImportes } from '@/utils/dinero'
 import { tomarFotoNativa, obtenerUbicacion, esNativo } from '@/composables/useNativo'
 import { imprimirTicketEntrega, imprimirTicketAbono } from '@/services/printer'
 
@@ -590,7 +591,7 @@ function cambiosPrecio(l) {
   return l.especial ? datosPrecioEspecial(l.especial) : { precioEspecial: false }
 }
 const preciosValidos = computed(() => lineas.every(l => precioEspecialValido(l.especial)))
-const total = computed(() => lineas.reduce((s, l) => s + l.entregado * precioPiezaL(l), 0))
+const total = computed(() => sumarImportes(lineas.map((l) => importeLinea(l.entregado, precioCapturadoL(l), factorL(l)))))
 const { efectivoRecibido, marcarEfectivoEditado } = usePrecargaEfectivo(
   total,
   computed(() => pay.value === 'efectivo' && !pagoPendiente.value)

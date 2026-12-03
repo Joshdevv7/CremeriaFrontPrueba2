@@ -77,6 +77,7 @@ import BarcodeScanner from '@/components/BarcodeScanner.vue'
 import BuscadorSelect from '@/components/BuscadorSelect.vue'
 import PrecioEspecial from '@/components/PrecioEspecial.vue'
 import { precioAplicado, precioEspecialValido, datosPrecioEspecial, cargarPrecioEspecial } from '@/utils/precioEspecial'
+import { importeLinea, sumarImportes } from '@/utils/dinero'
 import { useBusqueda, coincideBusqueda } from '@/composables/useBusqueda'
 
 const emit = defineEmits(['ctx'])
@@ -113,7 +114,7 @@ function precioCatalogo(id) {
     : (unidad[id] === 'caja' ? p.precioCaja : p.precioVenta)
 }
 function precioUnidad(id) { return precioAplicado(precioCatalogo(id), preciosEspeciales[id]) }
-const total = computed(() => Object.entries(cant).reduce((s, [id, q]) => s + (q || 0) * precioUnidad(id), 0))
+const total = computed(() => sumarImportes(Object.entries(cant).map(([id, q]) => importeLinea(q || 0, precioUnidad(id)))))
 const totalLineas = computed(() => Object.values(cant).reduce((s, q) => s + (q || 0), 0))
 
 // ---- stock / exceso ----

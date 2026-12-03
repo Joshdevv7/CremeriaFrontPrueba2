@@ -333,6 +333,7 @@ import http from '@/api/http'
 import { listarPaginas } from '@/api/listarPaginas'
 import PrecioEspecial from '@/components/PrecioEspecial.vue'
 import { precioAplicado, precioEspecialValido, datosPrecioEspecial } from '@/utils/precioEspecial'
+import { importeLinea, sumarImportes } from '@/utils/dinero'
 import { useAuthStore } from '@/stores/auth'
 import { usePrecargaEfectivo } from '@/composables/usePrecargaEfectivo'
 import BarcodeScanner from '@/components/BarcodeScanner.vue'
@@ -485,7 +486,7 @@ function dec(l) {
   set(l, cur - (stepVal > 0 ? stepVal : 1))
 }
 
-const total = computed(() => lineasCarga.value.reduce((s, l) => s + (cant[l.productoId] || 0) * precioL(l), 0))
+const total = computed(() => sumarImportes(lineasCarga.value.map((l) => importeLinea(cant[l.productoId] || 0, precioL(l)))))
 const { efectivoRecibido, marcarEfectivoEditado } = usePrecargaEfectivo(
   total,
   computed(() => metodo.value === 0 && !pagoPendiente.value)
@@ -501,7 +502,7 @@ const lineasSeleccionadas = computed(() => {
       esCaja: esCaja(l),
       piezasPorCaja: info(l.productoId).piezasPorCaja,
       precio: precioL(l),
-      subtotal: (cant[l.productoId] || 0) * precioL(l)
+      subtotal: importeLinea(cant[l.productoId] || 0, precioL(l))
     }))
 })
 
