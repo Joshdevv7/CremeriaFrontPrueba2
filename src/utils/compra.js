@@ -38,12 +38,13 @@ function fraccionDecimal(valor) {
     : [numerador, 10n ** BigInt(escala)]
 }
 
-function redondearAlPar(numerador, denominador) {
+function redondearMitadArriba(numerador, denominador) {
+  // Same as decimal MidpointRounding.AwayFromZero: half a unit always rounds
+  // away from zero, like Excel and invoices (1.245 kg × $165 = $205.43).
   const signo = numerador < 0n ? -1n : 1n
   const absoluto = numerador * signo
   const entero = absoluto / denominador
-  const dobleResto = (absoluto % denominador) * 2n
-  const subir = dobleResto > denominador || (dobleResto === denominador && entero % 2n !== 0n)
+  const subir = (absoluto % denominador) * 2n >= denominador
   return signo * (entero + (subir ? 1n : 0n))
 }
 
@@ -51,9 +52,9 @@ export function subtotalCompraCentavos(cantidad, costo) {
   if (!(Number(cantidad) > 0) || !(Number(costo) > 0)) return 0n
   const [cantidadN, cantidadD] = fraccionDecimal(cantidad)
   const [costoN, costoD] = fraccionDecimal(costo)
-  // CompraManager rounds each line to cents with decimal MidpointToEven.
+  // CompraManager rounds each line to cents with MidpointRounding.AwayFromZero.
   // Decimal fractions avoid binary rounding before that contractual step.
-  return redondearAlPar(cantidadN * costoN * 100n, cantidadD * costoD)
+  return redondearMitadArriba(cantidadN * costoN * 100n, cantidadD * costoD)
 }
 
 export function costoPromedioCompra(stockActual, costoActual, cantidad, costo, factor = 1) {
@@ -75,7 +76,7 @@ export function costoPromedioCompra(stockActual, costoActual, cantidad, costo, f
   }
   // CompraDao uses the rounded invoice line amount, then rounds CPP to four
   // decimals, including when there was no previous stock.
-  return Number(redondearAlPar(importeN * stockNuevoD * 10000n, importeD * stockNuevoN)) / 10000
+  return Number(redondearMitadArriba(importeN * stockNuevoD * 10000n, importeD * stockNuevoN)) / 10000
 }
 
 export function limitesFechaCompra(desde, hasta) {

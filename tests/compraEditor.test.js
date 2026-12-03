@@ -167,7 +167,7 @@ test('la multiplicación por tres envía ocho decimales sin residuos binarios', 
   assert.equal(posts[0].payload.lineas[0].costoUnitario, 3.70370367)
 })
 
-test('totaliza dos líneas de peso con redondeo bancario por línea igual que el servidor', async t => {
+test('totaliza dos líneas de peso con redondeo de medio centavo hacia arriba igual que el servidor', async t => {
   const { state: s } = editor(t, { unidad: 'Peso', vendePorCaja: false, costoPromedio: 15.5, stockAlmacen: 0 })
   s.productos.value.push({ ...s.productos.value[0], id: 2, nombre: 'Segundo producto' })
   s.setCant(1, 1.25)
@@ -178,17 +178,17 @@ test('totaliza dos líneas de peso con redondeo bancario por línea igual que el
   assert.equal(s.exitoDet.value.find(x => x.k === 'Total factura').v, '$38.76')
 })
 
-test('los empates de medio centavo redondean al centavo par sin residuos binarios', t => {
+test('los empates de medio centavo redondean hacia arriba sin residuos binarios', t => {
   const { state: s } = editor(t, { stockAlmacen: 0 })
   s.setCant(1, 1)
-  for (const [costo, total] of [[0.005, 0], [0.015, 0.02], [1.005, 1], [1.015, 1.02], [1.025, 1.02]]) {
+  for (const [costo, total] of [[0.005, 0.01], [0.015, 0.02], [1.005, 1.01], [1.015, 1.02], [1.025, 1.03]]) {
     s.costo[1] = costo
     assert.equal(s.total.value, total, `costo ${costo}`)
     assert.equal(s.calcNuevoCpp(s.productos.value[0]), total, `CPP costo ${costo}`)
   }
 })
 
-test('CPP ponderado usa subtotal redondeado y cuatro decimales con empate al par', t => {
+test('CPP ponderado usa subtotal redondeado y cuatro decimales con empate hacia arriba', t => {
   const { state: s } = editor(t, { unidad: 'Peso', stockAlmacen: 2, costoPromedio: 10 })
   s.setCant(1, 1.25)
   s.costo[1] = 15.5
@@ -197,7 +197,7 @@ test('CPP ponderado usa subtotal redondeado y cuatro decimales con empate al par
   s.setCant(1, 200)
   s.costo[1] = 0.01225
   assert.equal(s.total.value, 2.45)
-  assert.equal(s.calcNuevoCpp(s.productos.value[0]), 0.0122)
+  assert.equal(s.calcNuevoCpp(s.productos.value[0]), 0.0123)
 })
 
 test('la lista de compra detalla importes y quitar una línea la saca del total', (t) => {
@@ -217,4 +217,11 @@ test('la lista de compra detalla importes y quitar una línea la saca del total'
   state.quitarLinea(2)
   assert.equal(state.lineasActivas.value.length, 0)
   assert.equal(state.mostrarLista.value, false)
+})
+
+test('1.245 kg a $165 da $205.43 igual que la factura en Excel', (t) => {
+  const { state: s } = editor(t, { unidad: 'Peso', vendePorCaja: false, piezasPorCaja: 0, stockAlmacen: 0 })
+  s.setCant(1, '1.245')
+  s.costo[1] = 165
+  assert.equal(s.total.value, 205.43)
 })
