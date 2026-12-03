@@ -21,7 +21,8 @@ function editor(t, overrides = {}) {
     '@/api/http': { default: { async post(url, payload) { posts.push({ url, payload }) } } },
     '@/api/listarPaginas': { listarPaginas: async () => [] },
     '@/components/ExitoOverlay.vue': { default: {} },
-    '@/components/BarcodeScanner.vue': { default: {} }
+    '@/components/BarcodeScanner.vue': { default: {} },
+    '@/components/CrmDialog.vue': { default: {} }
   }
   const bindings = {}
   const code = compiled.replace(/^import (.+) from ['"](.+)['"]$/gm, (_, names, path) => {
@@ -197,4 +198,23 @@ test('CPP ponderado usa subtotal redondeado y cuatro decimales con empate al par
   s.costo[1] = 0.01225
   assert.equal(s.total.value, 2.45)
   assert.equal(s.calcNuevoCpp(s.productos.value[0]), 0.0122)
+})
+
+test('la lista de compra detalla importes y quitar una línea la saca del total', (t) => {
+  const { state } = editor(t, { vendePorCaja: false, piezasPorCaja: 0 })
+  state.productos.value = [
+    ...state.productos.value,
+    { id: 2, nombre: 'Atún', unidad: 'Peso', costoPromedio: 165, stockAlmacen: 5, vendePorCaja: false, piezasPorCaja: 0 }
+  ]
+  state.setCant(1, '2')
+  state.setCant(2, '1.25')
+  assert.deepEqual(state.lineasDetalle.value.map(l => [l.p.id, l.importe, l.unidadCorta]), [[1, 400, 'piezas'], [2, 206.25, 'kg']])
+  assert.equal(state.total.value, 606.25)
+  state.mostrarLista.value = true
+  state.quitarLinea(1)
+  assert.equal(state.total.value, 206.25)
+  assert.equal(state.mostrarLista.value, true)
+  state.quitarLinea(2)
+  assert.equal(state.lineasActivas.value.length, 0)
+  assert.equal(state.mostrarLista.value, false)
 })

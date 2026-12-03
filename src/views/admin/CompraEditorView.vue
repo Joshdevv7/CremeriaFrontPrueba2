@@ -31,6 +31,17 @@
               <b>{{ resumenUnidadesIngresadas }}</b>
             </div>
 
+            <button
+              v-if="lineasActivas.length > 0"
+              type="button"
+              class="ver-lista"
+              aria-haspopup="dialog"
+              @click="mostrarLista = true"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>
+              Ver productos agregados ({{ lineasActivas.length }})
+            </button>
+
             <button class="cta" :disabled="enviando || !puede" @click="registrar()">
               {{ enviando ? 'Registrando compra…' : 'Registrar entrada de compra' }}
             </button>
@@ -74,7 +85,7 @@
             v-for="p in filtrados"
             :key="p.id"
             class="prod"
-            :class="{ act: (cant[p.id]||0)>0, flash: resaltado===p.id, delProv: p.proveedorId === proveedorId }"
+            :class="{ act: (cant[p.id]||0)>0, flash: resaltado===p.id }"
             :ref="(el)=>setRef(p.id, el)"
           >
             <div class="top">
@@ -133,6 +144,72 @@
       </div>
     </template>
 
+    <CrmDialog :open="mostrarLista" wide labelledby="lista-compra-titulo" describedby="lista-compra-sub" @close="mostrarLista = false">
+      <div class="lista-head">
+        <div>
+          <h2 id="lista-compra-titulo">Productos en esta compra</h2>
+          <p id="lista-compra-sub">{{ provNombre || 'Sin proveedor seleccionado' }}<template v-if="referencia.trim()"> · {{ referencia.trim() }}</template> · {{ lineasActivas.length }} producto(s)</p>
+        </div>
+        <button class="lista-x" type="button" aria-label="Cerrar lista de productos" data-initial-focus @click="mostrarLista = false">
+          <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <p v-if="!lineasDetalle.length" class="muted">Aún no has agregado productos a esta compra.</p>
+
+      <div v-else class="lista-tabla" role="table" aria-label="Detalle de la compra">
+        <div class="lt-row lt-th" role="row">
+          <span role="columnheader">Producto</span>
+          <span role="columnheader">Cantidad</span>
+          <span role="columnheader">Costo unitario</span>
+          <span role="columnheader" class="num">Importe</span>
+          <span role="columnheader"><span class="sr-only">Acciones</span></span>
+        </div>
+        <div v-for="l in lineasDetalle" :key="l.p.id" class="lt-row" role="row">
+          <div class="lt-prod" role="cell">
+            <b>{{ l.p.nombre }}</b>
+            <small>
+              {{ l.unidadEtiqueta }}<template v-if="l.factor > 1"> · {{ fmt(l.piezas) }} {{ unidadBaseCompra(l.p).plural }}</template>
+              · Costo prom. después: {{ money(calcNuevoCpp(l.p)) }}
+            </small>
+          </div>
+          <div role="cell" class="lt-cell">
+            <span class="lt-lbl">Cantidad</span>
+            <div class="lt-inp">
+              <input type="number" min="0" step="any" inputmode="decimal" :aria-label="`Cantidad de ${l.p.nombre}`" :value="cant[l.p.id] || 0" @input="setCant(l.p.id, $event.target.value)" @focus="$event.target.select()">
+              <span>{{ l.unidadCorta }}</span>
+            </div>
+          </div>
+          <div role="cell" class="lt-cell">
+            <span class="lt-lbl">Costo unitario</span>
+            <div class="lt-inp" :class="{ bad: !costoCompraValido(costo[l.p.id]) }">
+              <span>$</span>
+              <input v-model.number="costo[l.p.id]" type="number" min="0.00000001" step="any" inputmode="decimal" :aria-label="`Costo de compra de ${l.p.nombre}`" placeholder="Costo">
+            </div>
+          </div>
+          <div role="cell" class="lt-cell num">
+            <span class="lt-lbl">Importe</span>
+            <b>{{ money(l.importe) }}</b>
+          </div>
+          <div role="cell" class="lt-cell">
+            <button type="button" class="lt-del" :aria-label="`Quitar ${l.p.nombre} de la compra`" @click="quitarLinea(l.p.id)">
+              <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="lt-total">
+          <span>{{ resumenUnidadesIngresadas }}</span>
+          <span>Total <b>{{ money(total) }}</b></span>
+        </div>
+      </div>
+
+      <p v-if="costosPendientes" class="err">Hay productos sin costo válido: captura un costo mayor a cero.</p>
+
+      <div class="crm-dialog-actions">
+        <button class="crm-button primary" type="button" @click="mostrarLista = false">Listo</button>
+      </div>
+    </CrmDialog>
+
     <transition name="fadem"><div v-if="scanMsg" class="scanmsg">{{ scanMsg }}</div></transition>
     <BarcodeScanner :show="mostrarScan" continuo @scan="onScan" @close="mostrarScan = false" />
     <ExitoOverlay :show="exito" titulo="Compra registrada con éxito" :subtitulo="provNombre" :detalle="exitoDet" cta-texto="Ver historial de compras" @done="salir" />
@@ -148,6 +225,7 @@ import { listarPaginas } from '@/api/listarPaginas'
 import { cantidadCompra, factorCompra, unidadBaseCompra, costoCompraValido, convertirCostoCompra, subtotalCompraCentavos, costoPromedioCompra } from '@/utils/compra'
 import ExitoOverlay from '@/components/ExitoOverlay.vue'
 import BarcodeScanner from '@/components/BarcodeScanner.vue'
+import CrmDialog from '@/components/CrmDialog.vue'
 
 const emit = defineEmits(['ctx'])
 const route = useRoute()
@@ -169,6 +247,7 @@ const error = ref('')
 const exito = ref(false)
 const exitoDet = ref([])
 const mostrarScan = ref(false)
+const mostrarLista = ref(false)
 const scanMsg = ref('')
 const resaltado = ref(null)
 const refs = {}
@@ -202,6 +281,23 @@ const filtrados = computed(() => {
 
 const lineasActivas = computed(() => Object.entries(cant).filter(([, q]) => q > 0).map(([id]) => Number(id)))
 const total = computed(() => Number(lineasActivas.value.reduce((s, id) => s + subtotalCompraCentavos(cant[id], costo[id]), 0n)) / 100)
+
+const lineasDetalle = computed(() => lineasActivas.value
+  .map((id) => pmap.value[id])
+  .filter(Boolean)
+  .map((p) => {
+    const base = unidadBaseCompra(p)
+    const factor = factorCompra(p, unidad[p.id])
+    const presentacion = factor > 1 ? (base.singular === 'caja' ? 'paquete' : 'caja') : base.singular
+    return {
+      p,
+      factor,
+      piezas: piezasLinea(p),
+      unidadCorta: factor > 1 ? (presentacion === 'paquete' ? 'paq.' : 'cajas') : base.plural,
+      unidadEtiqueta: factor > 1 ? `Por ${presentacion} de ${p.piezasPorCaja} ${base.plural}` : `Por ${base.singular}`,
+      importe: Number(subtotalCompraCentavos(cant[p.id], costo[p.id])) / 100
+    }
+  }))
 
 const totalPiezasIngresadas = computed(() => {
   return lineasActivas.value.reduce((s, id) => {
@@ -257,6 +353,11 @@ function setCant(id, val) {
   const n = cantidadCompra(val)
   cant[id] = n
   if (n > 0) asegurarCosto(id)
+}
+
+function quitarLinea(id) {
+  cant[id] = 0
+  if (!lineasActivas.value.length) mostrarLista.value = false
 }
 
 function piezasLinea(p) {
@@ -370,6 +471,9 @@ onMounted(async () => {
 .resumen-pzas span { color: var(--muted); }
 .resumen-pzas b { color: var(--pine); font-weight: 700; }
 
+.ver-lista { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink-soft); border-radius: 12px; padding: 11px; font-family: "Bricolage Grotesque"; font-weight: 700; font-size: 13.5px; cursor: pointer; }
+.ver-lista:hover { border-color: var(--pine); color: var(--pine); }
+.ver-lista svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .cta { width: 100%; background: var(--pine); color: #fff; border: none; border-radius: 14px; padding: 15px; font-family: "Bricolage Grotesque"; font-weight: 700; font-size: 15px; cursor: pointer; box-shadow: 0 12px 22px -12px rgba(14,92,74,.8); }
 .cta:disabled { opacity: .5; }
 .nota { font-size: 11.5px; color: var(--muted); margin-top: 10px; line-height: 1.4; }
@@ -384,7 +488,6 @@ onMounted(async () => {
 
 /* Producto Card */
 .prod { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 13px 14px; box-shadow: var(--shadow); transition: background .2s, border-color .2s; }
-.prod.delProv { border-left: 4px solid var(--sky); }
 .prod.act { border-color: var(--pine); }
 .prod.flash { background: var(--sky-soft); }
 
@@ -421,6 +524,39 @@ onMounted(async () => {
 .cpp-preview b { color: var(--ink); }
 .sep { color: var(--muted); }
 .cpp-val b { color: var(--pine); }
+
+/* Modal lista de compra */
+.lista-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.lista-head h2 { font-family: "Bricolage Grotesque"; font-size: 21px; font-weight: 800; margin: 0; color: var(--ink); }
+.lista-head p { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+.lista-x { width: 40px; height: 40px; border: 1px solid var(--line); background: var(--paper); border-radius: 10px; display: grid; place-items: center; cursor: pointer; flex: 0 0 auto; }
+.lista-x svg { width: 18px; height: 18px; stroke: var(--ink-soft); fill: none; stroke-width: 2.2; stroke-linecap: round; }
+.lista-tabla { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.lt-row { display: grid; grid-template-columns: minmax(0, 2.2fr) 1.1fr 1.1fr 0.9fr 44px; gap: 12px; align-items: center; padding: 11px 14px; border-top: 1px solid var(--line); }
+.lt-th { border-top: none; background: var(--paper-2); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 9px; padding-bottom: 9px; }
+.lt-prod { min-width: 0; }
+.lt-prod b { display: block; font-size: 14px; color: var(--ink); }
+.lt-prod small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.lt-lbl { display: none; }
+.lt-inp { display: flex; align-items: center; gap: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 6px 9px; }
+.lt-inp.bad { border-color: var(--clay); }
+.lt-inp span { font-size: 12px; font-weight: 700; color: var(--muted); }
+.lt-inp input { width: 100%; min-width: 0; border: none; background: transparent; outline: none; text-align: right; font-family: "Bricolage Grotesque"; font-weight: 700; font-size: 14px; color: var(--ink); -moz-appearance: textfield; }
+.lt-inp input::-webkit-outer-spin-button, .lt-inp input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.lt-cell.num b { font-size: 14px; color: var(--ink); }
+.lt-del { width: 36px; height: 36px; border: 1px solid var(--line); background: var(--surface); border-radius: 9px; display: grid; place-items: center; cursor: pointer; }
+.lt-del svg { width: 16px; height: 16px; stroke: var(--clay); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lt-total { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); background: var(--paper-2); font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.lt-total b { font-family: "Bricolage Grotesque"; font-size: 20px; color: var(--ink); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 700px) {
+  .lt-th { display: none; }
+  .lt-row { grid-template-columns: 1fr 1fr; }
+  .lt-prod { grid-column: 1 / -1; }
+  .lt-lbl { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+  .lt-cell.num { text-align: left; }
+}
 
 .scanmsg { position: fixed; left: 50%; transform: translateX(-50%); bottom: 30px; z-index: 4500; background: var(--ink); color: #fff; border-radius: 12px; padding: 10px 16px; font-family: "Bricolage Grotesque"; font-weight: 700; font-size: 13.5px; box-shadow: 0 12px 24px -10px rgba(0,0,0,.5); }
 .fadem-enter-active, .fadem-leave-active { transition: opacity .2s; } .fadem-enter-from, .fadem-leave-to { opacity: 0; }
