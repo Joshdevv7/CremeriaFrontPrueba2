@@ -130,6 +130,12 @@
               </div>
             </div>
 
+            <!-- Importe total de la línea -->
+            <div v-if="(cant[p.id]||0)>0" class="importe" aria-live="polite">
+              <span>Importe de este producto <small>{{ fmt(cant[p.id]) }} × {{ money(costo[p.id]) }}</small></span>
+              <b>{{ money(importeLinea(p.id)) }}</b>
+            </div>
+
             <!-- Preview del nuevo Costo Promedio Ponderado -->
             <div v-if="(cant[p.id]||0)>0" class="cpp-preview">
               <span class="cpp-tag">Nuevo stock y costo promedio:</span>
@@ -295,7 +301,7 @@ const lineasDetalle = computed(() => lineasActivas.value
       piezas: piezasLinea(p),
       unidadCorta: factor > 1 ? (presentacion === 'paquete' ? 'paq.' : 'cajas') : base.plural,
       unidadEtiqueta: factor > 1 ? `Por ${presentacion} de ${p.piezasPorCaja} ${base.plural}` : `Por ${base.singular}`,
-      importe: Number(subtotalCompraCentavos(cant[p.id], costo[p.id])) / 100
+      importe: importeLinea(p.id)
     }
   }))
 
@@ -353,6 +359,10 @@ function setCant(id, val) {
   const n = cantidadCompra(val)
   cant[id] = n
   if (n > 0) asegurarCosto(id)
+}
+
+function importeLinea(id) {
+  return Number(subtotalCompraCentavos(cant[id], costo[id])) / 100
 }
 
 function quitarLinea(id) {
@@ -517,6 +527,11 @@ onMounted(async () => {
 .cinp { display: flex; align-items: center; gap: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 6px 11px; }
 .cinp span { color: var(--ink-soft); font-weight: 700; }
 .cinp input { width: 95px; border: none; background: transparent; outline: none; text-align: right; font-family: "Bricolage Grotesque"; font-weight: 700; font-size: 15px; color: var(--ink); }
+
+.importe { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 9px 12px; background: var(--paper-2); border-radius: 10px; }
+.importe span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.importe small { display: block; font-size: 11px; font-weight: 500; margin-top: 1px; }
+.importe b { font-family: "Bricolage Grotesque"; font-weight: 800; font-size: 18px; color: var(--pine); font-variant-numeric: tabular-nums; }
 
 /* CPP Preview */
 .cpp-preview { margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
