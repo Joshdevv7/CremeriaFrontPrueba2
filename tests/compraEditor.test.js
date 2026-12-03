@@ -19,7 +19,6 @@ function editor(t, overrides = {}) {
     vue: { ...vue, onMounted() {} },
     'vue-router': { useRoute: () => ({ query: {} }), useRouter: () => ({ replace() {} }) },
     '@/api/http': { default: { async post(url, payload) { posts.push({ url, payload }) } } },
-    '@/api/listarPaginas': { listarPaginas: async () => [] },
     '@/components/ExitoOverlay.vue': { default: {} },
     '@/components/BarcodeScanner.vue': { default: {} },
     '@/components/CrmDialog.vue': { default: {} }

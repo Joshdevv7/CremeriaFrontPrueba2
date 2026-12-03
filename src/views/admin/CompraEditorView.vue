@@ -227,7 +227,6 @@ import { useBusqueda, normalizarBusqueda } from '@/composables/useBusqueda'
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import http from '@/api/http'
-import { listarPaginas } from '@/api/listarPaginas'
 import { cantidadCompra, factorCompra, unidadBaseCompra, costoCompraValido, convertirCostoCompra, subtotalCompraCentavos, costoPromedioCompra } from '@/utils/compra'
 import ExitoOverlay from '@/components/ExitoOverlay.vue'
 import BarcodeScanner from '@/components/BarcodeScanner.vue'
@@ -434,12 +433,11 @@ async function registrar() {
 onMounted(async () => {
   emit('ctx', { titulo: 'Nueva compra', sub: 'Entrada de mercancía a almacén', back: '/panel/compras' })
   try {
-    const [pv, pr] = await Promise.all([
-      listarPaginas('/proveedores'),
-      listarPaginas('/productos')
-    ])
-    proveedores.value = pv
-    productos.value = pr
+    // Catálogo ligero: productos y proveedores activos en una sola llamada.
+    const { data } = await http.get('/compras/catalogo')
+    if (!Array.isArray(data?.productos) || !Array.isArray(data?.proveedores)) throw new Error('Catálogo inválido')
+    proveedores.value = data.proveedores
+    productos.value = data.productos
 
     // Preseleccionar si viene por URL (ej. desde ProveedoresView)
     if (route.query.proveedorId) {
