@@ -129,11 +129,18 @@
               </div>
             </div>
             <p v-if="error" class="err">{{ error }}</p>
-            <div class="dual">
+            <!-- Barra fija: siempre visible mientras se seleccionan productos -->
+            <div class="enviar-bar" :class="{ lista: totalNueva > 0 }">
+              <div class="enviar-res" aria-live="polite">
+                <template v-if="totalNueva > 0"><b>{{ productosNueva }}</b> producto(s) · <b>{{ fmtQty(totalNueva) }}</b> unidad(es)</template>
+                <template v-else>Agrega productos para enviar tu carga</template>
+              </div>
+              <div class="dual">
               <button class="ghost" @click="cancelarCreacion">Cancelar</button>
               <button class="primary" :disabled="enviando || totalNueva===0" @click="enviarCarga">
                 {{ enviando ? 'Enviando…' : (rechazada ? `Reenviar (${totalNueva})` : `Enviar a autorizar (${totalNueva})`) }}
               </button>
+              </div>
             </div>
           </template>
 
@@ -254,6 +261,7 @@ const catalogoFiltrado = computed(() => {
   const t = terminoBusqueda.value
   return productos.value.filter(p => coincideBusqueda(t, p.nombre, p.codigoBarras, p.categoria))
 })
+const productosNueva = computed(() => Object.values(nueva).filter((n) => n > 0).length)
 const totalNueva = computed(() => Object.values(nueva).reduce((s, n) => s + (n || 0), 0))
 function setTab(n) { tab.value = n; bodyRef.value?.scrollTo({ top: 0 }) }
 function incNueva(id) { const p = productos.value.find((x) => x.id === id); if (p && (nueva[id] || 0) < maxNueva(p)) nueva[id] = (nueva[id] || 0) + 1 }
@@ -456,6 +464,11 @@ onIonViewWillEnter(() => { if (!cargaCargando.value) cargarCarga() })
 .cerrar { width: 100%; margin-top: 0; border: none; border-radius: 15px; padding: 15px; background: var(--ink); color: #fff; font-family: "Bricolage Grotesque"; font-weight: 700; font-size: 15px; cursor: pointer; }
 .cerrar:disabled { opacity: .5; }
 .dual { display: flex; gap: 10px; margin-top: 14px; }
+.enviar-bar { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5; margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 10px 12px 12px; box-shadow: 0 14px 30px -12px rgba(0,0,0,.35); }
+.enviar-bar.lista { border-color: var(--pine); }
+.enviar-bar .dual { margin-top: 8px; }
+.enviar-res { font-size: 12.5px; color: var(--muted); font-weight: 600; text-align: center; }
+.enviar-res b { color: var(--ink); }
 .dual .ghost { flex: 1; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); border-radius: 14px; padding: 14px; font-family: "Bricolage Grotesque"; font-weight: 700; cursor: pointer; }
 .primary { flex: 1; border: none; background: var(--pine); color: #fff; border-radius: 14px; padding: 14px; font-family: "Bricolage Grotesque"; font-weight: 700; font-size: 15px; cursor: pointer; }
 .primary:disabled { opacity: .5; }
