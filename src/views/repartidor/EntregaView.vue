@@ -138,6 +138,19 @@
             </div>
             <!-- tarjeta -->
             <div v-show="pay==='tarjeta'">
+              <div v-if="!pagoPendiente" class="field">
+                <div class="fl">
+                  <span>Monto recibido</span>
+                  <span class="tot-hint">A cobrar: <b>{{ money2(total) }}</b></span>
+                </div>
+                <input class="inp" type="number" step="any" v-model.number="montoTransferencia" @input="marcarTransferenciaEditada" placeholder="¿Cuánto pagó?" inputmode="decimal">
+                <div class="feria-box" v-if="montoTransferencia !== '' && montoTransferencia < total">
+                  <div class="feria-row falta">
+                    <span class="feria-lbl">Faltante (pago incompleto):</span>
+                    <span class="feria-val">-{{ money2(total - (montoTransferencia || 0)) }}</span>
+                  </div>
+                </div>
+              </div>
               <div class="field"><div class="fl">Referencia de la terminal</div>
                 <input class="inp" type="text" v-model="referencia" placeholder="Ej. 004821 · aprobada"></div>
             </div>
@@ -159,7 +172,7 @@
                   </template>
                   <template v-else>
                     <div class="feria-row falta">
-                      <span class="feria-lbl">Faltante:</span>
+                      <span class="feria-lbl">Faltante (pago incompleto):</span>
                       <span class="feria-val">-{{ money2(Math.abs(cambioCalculado)) }}</span>
                     </div>
                   </template>
@@ -168,6 +181,19 @@
             </div>
             <!-- transferencia -->
             <div v-show="pay==='transferencia'">
+              <div v-if="!pagoPendiente" class="field">
+                <div class="fl">
+                  <span>Monto recibido</span>
+                  <span class="tot-hint">A cobrar: <b>{{ money2(total) }}</b></span>
+                </div>
+                <input class="inp" type="number" step="any" v-model.number="montoTransferencia" @input="marcarTransferenciaEditada" placeholder="¿Cuánto pagó?" inputmode="decimal">
+                <div class="feria-box" v-if="montoTransferencia !== '' && montoTransferencia < total">
+                  <div class="feria-row falta">
+                    <span class="feria-lbl">Faltante (pago incompleto):</span>
+                    <span class="feria-val">-{{ money2(total - (montoTransferencia || 0)) }}</span>
+                  </div>
+                </div>
+              </div>
               <div class="field"><div class="fl">Comprobante / referencia</div>
                 <input class="inp" type="text" v-model="referencia" placeholder="Folio de la transferencia" :disabled="pagoPendiente"></div>
             </div>
@@ -413,6 +439,8 @@ import PrecioEspecial from '@/components/PrecioEspecial.vue'
 import AuditoriaPrecios from '@/components/AuditoriaPrecios.vue'
 import { precioAplicado, precioEspecialValido, datosPrecioEspecial, cargarPrecioEspecial } from '@/utils/precioEspecial'
 import { importeLinea, sumarImportes } from '@/utils/dinero'
+import { confirmar as confirmarDialogo } from '@/composables/useConfirm'
+import { analizarPago, preguntarPagoIncompleto } from '@/utils/pagoIncompleto'
 import { tomarFotoNativa, obtenerUbicacion, esNativo } from '@/composables/useNativo'
 import { imprimirTicketEntrega, imprimirTicketAbono } from '@/services/printer'
 
@@ -596,6 +624,14 @@ const { efectivoRecibido, marcarEfectivoEditado } = usePrecargaEfectivo(
   total,
   computed(() => pay.value === 'efectivo' && !pagoPendiente.value)
 )
+// Transferencia/tarjeta: se precarga el total; si pagó menos, es pago incompleto.
+const { efectivoRecibido: montoTransferencia, marcarEfectivoEditado: marcarTransferenciaEditada } = usePrecargaEfectivo(
+  total, computed(() => (pay.value === 'transferencia' || pay.value === 'tarjeta') && !pagoPendiente.value))
+const pagoActual = computed(() => {
+  if (pay.value === 'credito' || pagoPendiente.value) return { incompleto: false }
+  return analizarPago(total.value, pay.value === 'efectivo' ? efectivoRecibido.value : montoTransferencia.value)
+})
+const ventaIncompleta = ref(null)
 const totalEntregado = computed(() => lineas.reduce((s, l) => s + l.entregado, 0))
 const totalPedido = computed(() => lineas.reduce((s, l) => s + l.cantidadPedida, 0))
 const payLabel = computed(() => ({ credito: 'Crédito · 7 días', tarjeta: 'Tarjeta', efectivo: 'Efectivo', transferencia: 'Transferencia' }[pay.value]))
@@ -750,6 +786,15 @@ async function confirmar() {
     error.value = 'La foto de entrega es obligatoria para cerrar el pedido.'
     return
   }
+  const pago = pagoActual.value
+  if (pago.incompleto) {
+    let registrar
+    try {
+      registrar = await preguntarPagoIncompleto(confirmarDialogo, { total: pago.total, recibido: pago.recibido, cliente: pedido.value?.clienteNombre })
+    } catch (e) { error.value = e.message; return }
+    if (!registrar) return
+  }
+  ventaIncompleta.value = pago.incompleto ? pago : null
   enviando.value = true
   try {
     let fotoUrl = null
@@ -757,7 +802,8 @@ async function confirmar() {
 
     const payload = {
       metodoPago: METODO[pay.value],
-      pagoPendiente: pagoPendiente.value,
+      pagoPendiente: pagoPendiente.value || pago.incompleto,
+      montoPagado: pago.incompleto && pago.recibido > 0 ? pago.recibido : null,
       referenciaPago: (!pagoPendiente.value && (pay.value === 'tarjeta' || pay.value === 'transferencia')) ? (referencia.value || null) : null,
       firmaUrl: null, fotoEntregaUrl: fotoUrl,
       fechaLimiteCredito: pay.value === 'credito' ? fechaLimite.toISOString() : null,
@@ -793,7 +839,7 @@ function armarTicket(d) {
   const estados = { CerradoCompleto: 'Entrega completa', CerradoParcial: 'Entrega parcial', CerradoNoEntregado: 'No entregado' }
   resultadoEstado.value = estados[d.estado] || 'Cerrada'
   hayPendiente.value = d.estado === 'CerradoParcial' || d.estado === 'CerradoNoEntregado'
-  const pagoRecibido = pay.value === 'efectivo' && Number(efectivoRecibido.value) > 0 ? Number(efectivoRecibido.value) : null
+  const pagoRecibido = !ventaIncompleta.value && pay.value === 'efectivo' && Number(efectivoRecibido.value) > 0 ? Number(efectivoRecibido.value) : null
   const cambio = pagoRecibido != null ? Math.max(0, cambioCalculado.value) : null
   ticket.value = {
     id: d.id,
@@ -812,7 +858,7 @@ function armarTicket(d) {
 
 // Datos para la impresora: se toman de las líneas reales de la entrega.
 function datosParaImprimir() {
-  const pagoRecibido = pay.value === 'efectivo' && Number(efectivoRecibido.value) > 0 ? Number(efectivoRecibido.value) : null
+  const pagoRecibido = !ventaIncompleta.value && pay.value === 'efectivo' && Number(efectivoRecibido.value) > 0 ? Number(efectivoRecibido.value) : null
   const cambio = pagoRecibido != null ? Math.max(0, cambioCalculado.value) : null
   return {
     pedidoId: pedido.value?.id,
@@ -823,7 +869,8 @@ function datosParaImprimir() {
     metodo: payLabel.value,
     pagoCon: pagoRecibido,
     cambio: cambio,
-    pagoPendiente: pagoPendiente.value,
+    pagoPendiente: pagoPendiente.value || !!ventaIncompleta.value,
+    abonado: ventaIncompleta.value?.recibido ?? null,
     credito: pay.value === 'credito',
     vence: ticket.value?.vence,
     total: ticket.value?.total ?? total.value,

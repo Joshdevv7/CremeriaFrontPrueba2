@@ -53,6 +53,8 @@ function rutaDe(n) {
     case 'CorteCerrado':
       return '/panel/cortes'
     case 'CargaAbierta':
+    case 'CargaPendiente':
+    case 'ReabastecimientoPendiente':
       return '/panel/cargas'
     case 'CreditoPorVencer':
       return '/panel/creditos'

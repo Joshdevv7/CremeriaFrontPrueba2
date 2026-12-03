@@ -14,10 +14,17 @@ function parseJwt(token) {
     return JSON.parse(jsonPayload)
   } catch { return {} }
 }
+// Momento (ms) en que vence el token, según su claim "exp".
+export function expiraToken(token) {
+  const exp = Number(parseJwt(token || '').exp)
+  return Number.isFinite(exp) && exp > 0 ? exp * 1000 : 0
+}
 function idDesdeToken(token) {
   const p = parseJwt(token)
   return Number(p.sub || p.nameid || p.nameidentifier || 0) || null
 }
+
+let renovando = null
 
 export const useAuthStore = defineStore('auth', {
   state: () => session.read(),
@@ -36,6 +43,30 @@ export const useAuthStore = defineStore('auth', {
       this.usuario = { id: idDesdeToken(data.token), nombre: data.nombre, rol: data.rol, email }
       session.save(data.token, this.usuario)
       return this.usuario
+    },
+    // Un token vencido no cuenta como sesión: así se pide entrar ANTES de empezar a capturar.
+    // Es acción (no getter) porque depende de la hora actual y no debe quedar en caché.
+    sesionVigente() {
+      if (!this.token) return false
+      if (expiraToken(this.token) > Date.now()) return true
+      this.logout()
+      return false
+    },
+    // Pide un token nuevo mientras la sesión sigue vigente (una sola petición a la vez).
+    async renovar() {
+      if (!this.token) return false
+      if (!renovando) {
+        renovando = http.post('/auth/renovar')
+          .then(({ data }) => {
+            this.token = data.token
+            this.usuario = { ...this.usuario, nombre: data.nombre, rol: data.rol }
+            session.save(data.token, this.usuario)
+            return true
+          })
+          .catch(() => false)
+          .finally(() => { renovando = null })
+      }
+      return renovando
     },
     logout() {
       this.token = null

@@ -58,7 +58,7 @@ const routes = [
       { path: 'compras', component: () => import('@/views/admin/ComprasView.vue') }, // Admin y Vendedor
       { path: 'compra/:id', component: () => import('@/views/admin/CompraEditorView.vue') }, // Admin y Vendedor
       { path: 'proyecciones', component: () => import('@/views/admin/ProyeccionesView.vue'), meta: { rol: 'Admin' } },
-      { path: 'cargas', component: () => import('@/views/admin/CargasAutorizarView.vue'), meta: { rol: 'Admin' } },
+      { path: 'cargas', component: () => import('@/views/admin/CargasAutorizarView.vue'), meta: { rol: ['Admin', 'Vendedor'] } },
       { path: 'repartidores', component: () => import('@/views/admin/RepartidoresView.vue'), meta: { rol: 'Admin' } },
       { path: 'repartidor/:id', component: () => import('@/views/admin/RepartidorEditorView.vue'), meta: { rol: 'Admin' } },
       { path: 'vendedores', component: () => import('@/views/admin/VendedoresView.vue'), meta: { rol: 'Admin' } },
@@ -90,12 +90,12 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const auth = useAuthStore()
-  if (to.meta.requiresAuth && !auth.autenticado) return '/login'
+  if (to.meta.requiresAuth && !auth.sesionVigente()) return '/login'
   if (to.meta.rol) {
     const permitidos = Array.isArray(to.meta.rol) ? to.meta.rol : [to.meta.rol]
     if (!permitidos.includes(auth.rol)) return auth.rutaInicial()
   }
-  if (to.path === '/login' && auth.autenticado) return auth.rutaInicial()
+  if (to.path === '/login' && auth.sesionVigente()) return auth.rutaInicial()
   return true
 })
 

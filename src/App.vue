@@ -11,6 +11,8 @@
 
     <!-- Diálogo de confirmación reutilizable (una sola instancia para toda la app) -->
     <ConfirmHost />
+    <!-- Sesión vencida: pide la contraseña sin salir de la pantalla -->
+    <ReloginDialog />
   </ion-app>
 </template>
 
@@ -21,6 +23,7 @@ import { IonApp, IonRouterOutlet } from '@ionic/vue'
 import { useAuthStore } from '@/stores/auth'
 import { useNotifStore } from '@/stores/notificaciones'
 import ConfirmHost from '@/components/ConfirmHost.vue'
+import ReloginDialog from '@/components/ReloginDialog.vue'
 
 const auth = useAuthStore()
 const notif = useNotifStore()

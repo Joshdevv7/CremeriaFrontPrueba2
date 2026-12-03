@@ -89,7 +89,7 @@ onMounted(() => mobileMenu.addEventListener('change', ajustarMenu))
 onBeforeUnmount(() => mobileMenu.removeEventListener('change', ajustarMenu))
 const cargasPendientes = ref(0)
 async function contarCargasPendientes() {
-  if (!auth.esAdmin) return
+  if (!auth.esAdmin && !auth.esVendedor) return
   try {
     const [cargas, reabs] = await Promise.all([
       http.get('/cargas', { params: { estado: 'PendienteAutorizacion', tamano: 1 } }),
@@ -145,7 +145,7 @@ const grupos = [
     { path: '/panel/mermas', label: 'Mermas', icon: ICN.merma, match: ['/panel/mermas'], rol: ['Admin'] }
   ] },
   { titulo: 'Equipo y ruta', items: [
-    { path: '/panel/cargas', label: 'Cargas por autorizar', icon: ICN.cargas, match: ['/panel/cargas'], badge: 'cargasPendientes', rol: ['Admin'] },
+    { path: '/panel/cargas', label: 'Cargas por autorizar', icon: ICN.cargas, match: ['/panel/cargas'], badge: 'cargasPendientes', rol: ['Admin', 'Vendedor'] },
     { path: '/panel/repartidores', label: 'Repartidores', icon: ICN.reps, match: ['/panel/repartidores', '/panel/repartidor'], rol: ['Admin'] },
     { path: '/panel/vendedores', label: 'Vendedores', icon: ICN.reps, match: ['/panel/vendedores', '/panel/vendedor'], rol: ['Admin'] },
     { path: '/panel/historial', label: 'Recorridos', icon: ICN.mapa, match: ['/panel/historial'], rol: ['Admin'] }

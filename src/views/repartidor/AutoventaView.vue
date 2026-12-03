@@ -150,7 +150,7 @@
                 </template>
                 <template v-else>
                   <div class="feria-row falta">
-                    <span class="feria-lbl">Faltante:</span>
+                    <span class="feria-lbl">Faltante (pago incompleto):</span>
                     <span class="feria-val">-{{ money2(Math.abs(cambioCalculado)) }}</span>
                   </div>
                 </template>
@@ -167,6 +167,21 @@
             <div v-if="metodo === 2" class="field">
               <div class="fl">Referencia de la terminal</div>
               <input class="inp" v-model="referencia" placeholder="Voucher o referencia de terminal (opcional)" :disabled="pagoPendiente">
+            </div>
+
+            <!-- Monto recibido (transferencia / tarjeta) -->
+            <div v-if="(metodo === 1 || metodo === 2) && !pagoPendiente" class="field">
+              <div class="fl">
+                <span>Monto recibido</span>
+                <span class="tot-hint">A cobrar: <b>{{ money2(total) }}</b></span>
+              </div>
+              <input class="inp" type="number" step="any" v-model.number="montoTransferencia" @input="marcarTransferenciaEditada" placeholder="¿Cuánto pagó?" inputmode="decimal">
+              <div class="feria-box" v-if="montoTransferencia !== '' && montoTransferencia < total">
+                <div class="feria-row falta">
+                  <span class="feria-lbl">Faltante (pago incompleto):</span>
+                  <span class="feria-val">-{{ money2(total - (montoTransferencia || 0)) }}</span>
+                </div>
+              </div>
             </div>
 
             <!-- Crédito -->
@@ -336,6 +351,8 @@ import { precioAplicado, precioEspecialValido, datosPrecioEspecial } from '@/uti
 import { importeLinea, sumarImportes } from '@/utils/dinero'
 import { useAuthStore } from '@/stores/auth'
 import { usePrecargaEfectivo } from '@/composables/usePrecargaEfectivo'
+import { confirmar } from '@/composables/useConfirm'
+import { analizarPago, preguntarPagoIncompleto } from '@/utils/pagoIncompleto'
 import BarcodeScanner from '@/components/BarcodeScanner.vue'
 import { imprimirTicketVenta } from '@/services/printer'
 import { obtenerUbicacion } from '@/composables/useNativo'
@@ -491,6 +508,15 @@ const { efectivoRecibido, marcarEfectivoEditado } = usePrecargaEfectivo(
   total,
   computed(() => metodo.value === 0 && !pagoPendiente.value)
 )
+// Transferencia/tarjeta: se precarga el total; si pagó menos, es pago incompleto.
+const { efectivoRecibido: montoTransferencia, marcarEfectivoEditado: marcarTransferenciaEditada } = usePrecargaEfectivo(
+  total, computed(() => (metodo.value === 1 || metodo.value === 2) && !pagoPendiente.value))
+const pagoActual = computed(() => {
+  if (metodo.value === 3 || pagoPendiente.value) return { incompleto: false }
+  const recibido = metodo.value === 0 ? efectivoRecibido.value : montoTransferencia.value
+  return analizarPago(total.value, recibido)
+})
+const ventaIncompleta = ref(null)
 
 const lineasSeleccionadas = computed(() => {
   return lineasCarga.value
@@ -608,12 +634,23 @@ async function vender() {
   
   enviando.value = true
   error.value = ''
-  
+
+  const pago = pagoActual.value
+  if (pago.incompleto) {
+    let registrar
+    try {
+      registrar = await preguntarPagoIncompleto(confirmar, { total: pago.total, recibido: pago.recibido, cliente: nombreMostrar.value, ocasional: ocasional.value })
+    } catch (e) { error.value = e.message; enviando.value = false; return }
+    if (!registrar) { enviando.value = false; return }
+  }
+  ventaIncompleta.value = pago.incompleto ? pago : null
+
   const body = {
     metodoPago: metodo.value,
-    pagoPendiente: pagoPendiente.value,
+    pagoPendiente: pagoPendiente.value || pago.incompleto,
     lineas
   }
+  if (pago.incompleto && pago.recibido > 0) body.montoPagado = pago.recibido
   
   if (ocasional.value) {
     body.clienteId = 0
@@ -664,7 +701,7 @@ function cantTicket(l) {
 }
 
 function armarTicket(d) {
-  const pagoRecibido = metodo.value === 0 && Number(efectivoRecibido.value) > 0 ? Number(efectivoRecibido.value) : null
+  const pagoRecibido = !ventaIncompleta.value && metodo.value === 0 && Number(efectivoRecibido.value) > 0 ? Number(efectivoRecibido.value) : null
   const cambio = pagoRecibido != null ? Math.max(0, cambioCalculado.value) : null
   ticket.value = {
     id: d.id,
@@ -687,7 +724,7 @@ function metodoTxt(m) {
 }
 
 function datosParaImprimir() {
-  const pagoRecibido = metodo.value === 0 && Number(efectivoRecibido.value) > 0 ? Number(efectivoRecibido.value) : null
+  const pagoRecibido = !ventaIncompleta.value && metodo.value === 0 && Number(efectivoRecibido.value) > 0 ? Number(efectivoRecibido.value) : null
   const cambio = pagoRecibido != null ? Math.max(0, cambioCalculado.value) : null
   return {
     fecha: ticket.value?.fechaIso || Date.now(),
@@ -697,7 +734,8 @@ function datosParaImprimir() {
     metodo: metodoTxt(ticket.value?.metodoPago),
     pagoCon: pagoRecibido,
     cambio: cambio,
-    pagoPendiente: pagoPendiente.value,
+    pagoPendiente: pagoPendiente.value || !!ventaIncompleta.value,
+    abonado: ventaIncompleta.value?.recibido ?? null,
     credito: ticket.value?.credito,
     vence: ticket.value?.vence,
     total: ticket.value?.total || total.value,

@@ -133,8 +133,18 @@
                     Feria / Cambio a entregar: <b>{{ money(pagaCon - total) }}</b>
                   </template>
                   <template v-else>
-                    Faltan {{ money(total - pagaCon) }} para cubrir el total.
+                    Faltan {{ money(total - pagaCon) }} para cubrir el total: se registrará como pago incompleto.
                   </template>
+                </div>
+              </div>
+              <div v-if="(metodo === 1 || metodo === 2) && !pagoPendiente" class="sub-field">
+                <div class="fl2">
+                  <span>Monto recibido</span>
+                  <span class="tot-hint" v-if="total > 0">A cobrar: <b>{{ money(total) }}</b></span>
+                </div>
+                <input class="inp" type="number" min="0" step="0.01" inputmode="decimal" v-model.number="montoTransferencia" @input="marcarTransferenciaEditada" aria-label="Monto recibido por transferencia o tarjeta" placeholder="Monto recibido">
+                <div v-if="montoTransferencia !== '' && montoTransferencia < total" class="feria falta">
+                  Faltan {{ money(total - (montoTransferencia || 0)) }} para cubrir el total: se registrará como pago incompleto.
                 </div>
               </div>
               <div v-if="(metodo === 1 || metodo === 2) && !pagoPendiente" class="sub-field">
@@ -170,6 +180,10 @@
               <div><dt>Método de pago</dt><dd>{{ nombreMetodo }}</dd></div>
               <div v-if="metodo === 3"><dt>Fecha límite</dt><dd>{{ fechaLimiteTxt }}</dd></div>
               <div v-else-if="pagoPendiente"><dt>Estado</dt><dd>Pago pendiente</dd></div>
+              <template v-else-if="pagoActual.incompleto">
+                <div><dt>Recibido</dt><dd>{{ money(pagoActual.recibido) }}</dd></div>
+                <div><dt>Queda a deber</dt><dd>{{ money(pagoActual.faltante) }}</dd></div>
+              </template>
               <template v-else-if="metodo === 0">
                 <div><dt>Efectivo recibido</dt><dd>{{ money(pagaCon) }}</dd></div>
                 <div><dt>Cambio a entregar</dt><dd>{{ money(pagaCon - total) }}</dd></div>
@@ -268,6 +282,9 @@ import { imprimirTicketVenta } from '@/services/printer'
 import PrecioEspecial from '@/components/PrecioEspecial.vue'
 import { precioAplicado, precioEspecialValido, datosPrecioEspecial } from '@/utils/precioEspecial'
 import { importeLinea, sumarImportes } from '@/utils/dinero'
+import { usePrecargaEfectivo } from '@/composables/usePrecargaEfectivo'
+import { confirmar } from '@/composables/useConfirm'
+import { analizarPago, preguntarPagoIncompleto } from '@/utils/pagoIncompleto'
 
 const emit = defineEmits(['ctx'])
 const anchoMovil = window.matchMedia('(max-width: 900px)')
@@ -413,8 +430,19 @@ const fmt = (n) => Number(n || 0).toLocaleString('es-MX')
 const clienteElegido = computed(() => ocasional.value || !!cliente.value)
 const puede = computed(() => total.value > 0 && clienteElegido.value &&
   lineasActivas.value.every(id => precioEspecialValido(preciosEspeciales[id])))
+// Transferencia/tarjeta: se precarga el total; si recibió menos, es pago incompleto.
+const { efectivoRecibido: montoTransferencia, marcarEfectivoEditado: marcarTransferenciaEditada } = usePrecargaEfectivo(
+  total, computed(() => (metodo.value === 1 || metodo.value === 2) && !pagoPendiente.value))
+const montoRecibido = computed(() => {
+  if (metodo.value === 0) return Number(pagaCon.value) || 0
+  if (metodo.value === 1 || metodo.value === 2) return Number(montoTransferencia.value) || 0
+  return 0
+})
+const pagoActual = computed(() => metodo.value === 3 || pagoPendiente.value
+  ? { incompleto: false } : analizarPago(total.value, montoRecibido.value))
+// Se exige capturar cuánto pagó (> 0); si es menos que el total se pregunta al registrar.
 const pagoValido = computed(() => metodoElegido.value &&
-  (metodo.value !== 0 || pagoPendiente.value || Number(pagaCon.value) >= total.value))
+  (metodo.value === 3 || pagoPendiente.value || montoRecibido.value > 0))
 const puedeAvanzar = computed(() => [
   clienteElegido.value,
   puede.value,
@@ -423,6 +451,7 @@ const puedeAvanzar = computed(() => [
 ][paso.value - 1])
 const accionFinal = computed(() => {
   if (metodo.value === 3) return 'Registrar a crédito'
+  if (pagoActual.value.incompleto) return 'Registrar pago incompleto'
   return pagoPendiente.value ? 'Registrar pago pendiente' : 'Cobrar'
 })
 const accionPaso = computed(() => ['Continuar a productos', 'Continuar al pago', 'Revisar venta', accionFinal.value][paso.value - 1])
@@ -463,10 +492,19 @@ async function vender() {
     productoId: id, cantidad: cant[id], esCaja: esCaja(id),
     ...datosPrecioEspecial(preciosEspeciales[id])
   }))
-  const body = { metodoPago: metodo.value, pagoPendiente: metodo.value === 3 ? false : pagoPendiente.value, lineas }
+  const incompleto = pagoActual.value.incompleto
+  if (incompleto) {
+    let registrar
+    try {
+      registrar = await preguntarPagoIncompleto(confirmar, { total: total.value, recibido: montoRecibido.value, cliente: nombreMostrar.value, ocasional: ocasional.value })
+    } catch (e) { error.value = e.message; enviando.value = false; return }
+    if (!registrar) { enviando.value = false; return }
+  }
+  const body = { metodoPago: metodo.value, pagoPendiente: metodo.value === 3 ? false : (pagoPendiente.value || incompleto), lineas }
+  if (incompleto) body.montoPagado = pagoActual.value.recibido
   if (ocasional.value) { body.clienteId = 0; body.nombreOcasional = nombreOcasional.value.trim() || 'Clientes varios' }
   else body.clienteId = cliente.value.id
-  if (!body.pagoPendiente && (metodo.value === 1 || metodo.value === 2) && referencia.value.trim()) body.referenciaPago = referencia.value.trim()
+  if ((!body.pagoPendiente || incompleto) && (metodo.value === 1 || metodo.value === 2) && referencia.value.trim()) body.referenciaPago = referencia.value.trim()
   if (metodo.value === 3) body.fechaLimiteCredito = fechaLimite.value.toISOString()
 
   try {
@@ -484,9 +522,13 @@ async function vender() {
       { k: 'Productos', v: String(lineas.length) },
       { k: 'Total', v: money(data.total) },
       { k: 'Método de pago', v: nombreMetodo.value },
-      { k: 'Estado de pago', v: body.pagoPendiente ? 'Pago pendiente' : (metodo.value === 3 ? 'A crédito' : 'Pagado') }
+      { k: 'Estado de pago', v: incompleto ? 'Pago incompleto' : body.pagoPendiente ? 'Pago pendiente' : (metodo.value === 3 ? 'A crédito' : 'Pagado') }
     ]
-    if (metodo.value === 0 && !body.pagoPendiente && pagaCon.value > 0) {
+    if (incompleto) {
+      exitoDet.value.push({ k: 'Pagó', v: money(body.montoPagado) })
+      exitoDet.value.push({ k: 'Queda a deber', v: money(data.total - body.montoPagado) })
+    }
+    if (!incompleto && metodo.value === 0 && !body.pagoPendiente && pagaCon.value > 0) {
       exitoDet.value.push({ k: 'Pagó con', v: money(pagaCon.value) })
       if (pagaCon.value >= data.total) exitoDet.value.push({ k: 'Feria entregada', v: money(pagaCon.value - data.total) })
     }
