@@ -92,7 +92,12 @@
           <!-- Creando carga -->
           <template v-else-if="creando">
             <div class="eyebrow">Selecciona lo que cargas</div>
-            <div v-for="p in productos" :key="p.id" class="cat col">
+            <div class="search-wrap">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+              <input v-model="buscarNueva" placeholder="Buscar producto, categoría o código (mínimo 3 caracteres)" enterkeyhint="search">
+              <button v-if="buscarNueva" class="clear-btn" @click="buscarNueva = ''" aria-label="Limpiar búsqueda"><CrmIcon name="close" /></button>
+            </div>
+            <div v-for="p in productosNuevaFiltrados" :key="p.id" class="cat col">
               <div class="crow">
                 <div class="emoji"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5l9-4.5 9 4.5v9l-9 4.5-9-4.5v-9z"/><path d="M3 7.5l9 4.5 9-4.5"/><path d="M12 12v9"/></svg></div>
                 <div class="meta"><div class="nm">{{ p.nombre }}</div><div class="st">{{ p.categoria || '—' }} · almacén <b>{{ fmtQty(p.stockAlmacen) }}</b><span v-if="unidadNueva[p.id]==='caja' && (nueva[p.id]||0)>0"> · cargas {{ (nueva[p.id]||0)*factorP(p) }} pzas</span></div></div>
@@ -107,6 +112,7 @@
                 <button :class="{ on: unidadNueva[p.id] === 'caja' }" @click="setUnidadNueva(p.id, 'caja')">Caja ({{ p.piezasPorCaja }})</button>
               </div>
             </div>
+            <p v-if="!productosNuevaFiltrados.length && terminoNueva" class="muted2">No se encontraron productos que coincidan con "{{ buscarNueva }}".</p>
             <!-- Barra fija: siempre visible mientras se seleccionan productos -->
             <div class="enviar-bar" :class="{ lista: totalNueva > 0 }">
               <div class="enviar-res" aria-live="polite">
@@ -283,6 +289,13 @@ const pctVendido = computed(() => {
   return c && c.valorCargado > 0 ? Math.round(c.valorVendido / c.valorCargado * 100) : 0
 })
 function pctLinea(l) { return l.cantidadCargada > 0 ? Math.round(l.cantidadVendida / l.cantidadCargada * 100) : 0 }
+// Mismo criterio que los demás buscadores: se filtra en memoria el catálogo ya cargado
+// (sin consultar la base) a partir de 3 caracteres y con una pausa de 300 ms.
+const { buscar: buscarNueva, termino: terminoNueva } = useBusqueda('')
+const productosNuevaFiltrados = computed(() => {
+  const t = terminoNueva.value
+  return productos.value.filter(p => coincideBusqueda(t, p.nombre, p.codigoBarras, p.categoria))
+})
 const catalogoFiltrado = computed(() => {
   const t = terminoBusqueda.value
   return productos.value.filter(p => coincideBusqueda(t, p.nombre, p.codigoBarras, p.categoria))
@@ -308,6 +321,7 @@ function iniciarCreacion() {
 }
 function cancelarCreacion() {
   creando.value = false
+  buscarNueva.value = ''
   Object.keys(nueva).forEach((k) => delete nueva[k])
 }
 // Las cargas rechazadas solo se avisan una vez por dispositivo; luego el repartidor arma otra
@@ -372,6 +386,7 @@ async function enviarCarga() {
     await http.post('/cargas', { repartidorId: auth.usuarioId, lineas })
     Object.keys(nueva).forEach((k) => delete nueva[k])
     creando.value = false
+    buscarNueva.value = ''
     await cargarCarga()
   } catch (e) {
     mostrarError('No se pudo enviar la carga', e, 'No se pudo enviar la carga.')
@@ -396,6 +411,7 @@ onIonViewWillEnter(() => { if (!cargaCargando.value) cargarCarga() })
 <style scoped>
 .cg { --background: var(--paper); --padding-top: 0; --padding-bottom: 0; }
 .muted { color: var(--muted); text-align: center; margin-top: 30px; }
+.muted2 { color: var(--muted); font-size: 13px; text-align: center; padding: 16px 4px; }
 .bar { display: flex; align-items: center; gap: 12px; padding: 14px 18px 10px; }
 .bar .ttl { flex: 1; }
 .bar .ttl .s { font-size: 11.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--pine); }

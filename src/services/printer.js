@@ -2,6 +2,7 @@
 // Recuerda la impresora elegida en localStorage y se reconecta sola antes de imprimir.
 // IMPORTANTE: imprimir NUNCA debe tumbar una venta. Si falla, se avisa pero la operación ya quedó guardada.
 import { CapacitorThermalPrinter } from 'capacitor-thermal-printer'
+import { lineasCorte } from '@/utils/corteTicket'
 const LS_DIR = 'impresora_direccion'
 const LS_NOM = 'impresora_nombre'
 // Ancho real medido en la MUNBYN 58mm: con 32 se desbordaban 3 caracteres por línea.
@@ -69,11 +70,6 @@ const linea = (c = '-') => c.repeat(ANCHO) + '\n'
 function corta(txt, max = ANCHO) {
   txt = String(txt == null ? '' : txt)
   return txt.length > max ? txt.slice(0, max - 1) + '.' : txt
-}
-// Cantidad sin decimales sobrantes: 3 en vez de 3.00, pero 2.5 se respeta.
-function cantTxt(n) {
-  const x = Number(n || 0)
-  return Number.isInteger(x) ? String(x) : String(x)
 }
 // Fecha corta: 18/07/26 18:37
 function fechaCorta(f) {
@@ -207,36 +203,11 @@ export async function imprimirCorte(c) {
   if (c.cargaId) b = b.text(fila('Carga:', '#' + c.cargaId))
   b = b.text(fila('Fecha:', fechaCorta(c.fecha)))
   if (c.repartidor) b = b.text(fila('Repartidor:', corta(c.repartidor, 17)))
-  b = b.text(linea())
-    .text(fila('Efectivo vtas', money(c.totalEfectivo)))
-    .text(fila('Transferencia', money(c.totalTransferencia)))
-    .text(fila('Tarjeta', money(c.totalTarjeta)))
-    .text(fila('Credito', money(c.totalCredito)))
-  if (c.totalAbonosEfectivo > 0) b = b.text(fila('Abonos efvo', '+' + money(c.totalAbonosEfectivo)))
-  if (c.totalAbonosTransferencia > 0) b = b.text(fila('Abonos transf.', '+' + money(c.totalAbonosTransferencia)))
-  if (c.totalAbonosTarjeta > 0) b = b.text(fila('Abonos tarjeta', '+' + money(c.totalAbonosTarjeta)))
-  b = b.text(linea())
-    .bold().text(fila('VENTAS', money(c.totalVentas))).clearFormatting()
-    .text(linea())
-    .text(fila('Efvo. esperado', money(c.efectivoEsperado)))
-    .text(fila('Efvo. entregado', money(c.efectivoEntregado)))
-  const dif = Number(c.diferencia || 0)
-  const signo = dif < 0 ? '-' : dif > 0 ? '+' : ''
-  b = b.bold().text(fila('Diferencia', signo + money(Math.abs(dif)))).clearFormatting()
-  if (dif < 0) b = b.align('center').text('** FALTANTE **\n').align('left')
-  b = b.text(linea())
-    .text(fila('Devuelto', money(c.valorDevuelto)))
-    .text(fila('Merma', money(c.valorMerma)))
-  // Desglose de productos devueltos al almacén (si los hay).
-  const devueltos = c.devueltos || []
-  if (devueltos.length) {
-    b = b.text(linea())
-      .bold().text('PRODUCTO DEVUELTO\n').clearFormatting()
-    for (const d of devueltos) {
-      b = b.text(fila(corta(d.nombre || d.productoNombre, 23), cantTxt(d.cantidad)))
-    }
+  b = b.text(linea('='))
+  // Cuerpo por bloques (créditos, transferencias, efectivo, pendientes, abonos...).
+  for (const l of lineasCorte(c, ANCHO)) {
+    b = l.negrita ? b.bold().text(l.texto + '\n').clearFormatting() : b.text(l.texto + '\n')
   }
-  b = b.text(linea())
-    .align('center').text('Firma: ____________________\n').text('\n\n\n')
+  b = b.align('center').text('Firma: ____________________\n').text('\n\n\n')
   await enviar(b)
 }

@@ -609,7 +609,9 @@ async function imprimirTicketCorte() {
       diferencia: d.diferencia,
       valorDevuelto: d.valorDevuelto,
       valorMerma: d.valorMerma,
-      devueltos: d.devueltos || []
+      devueltos: d.devueltos || [],
+      ventas: d.ventas || [],
+      abonos: d.abonos || []
     })
     printMsg.value = 'Ticket enviado a la impresora correctamente.'
   } catch (e) {

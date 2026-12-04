@@ -325,7 +325,9 @@ async function imprimirTicket() {
       diferencia: c.diferencia,
       valorDevuelto: 0,
       valorMerma: 0,
-      devueltos: []
+      devueltos: [],
+      ventas: c.ventas || [],
+      abonos: c.abonos || []
     })
     printMsg.value = 'Corte impreso con éxito.'
   } catch (e) {
@@ -353,7 +355,9 @@ async function imprimirAuto() {
       diferencia: c.diferencia,
       valorDevuelto: 0,
       valorMerma: 0,
-      devueltos: []
+      devueltos: [],
+      ventas: c.ventas || [],
+      abonos: c.abonos || []
     })
     printMsg.value = 'Corte impreso automáticamente.'
   } catch {

@@ -340,7 +340,10 @@ function datosParaImprimir() {
     diferencia: c.diferencia,
     valorDevuelto: c.valorDevuelto ?? r.valorDevuelto,
     valorMerma: c.valorMerma ?? r.valorMerma,
-    devueltos: (c.devueltos && c.devueltos.length ? c.devueltos : r.devueltos) || []
+    devueltos: (c.devueltos && c.devueltos.length ? c.devueltos : r.devueltos) || [],
+    // Ventas y abonos por cliente: del corte ya guardado, o del resumen si aún no se guarda.
+    ventas: c.ventas?.length ? c.ventas : (r.pedidos || []),
+    abonos: c.abonos?.length ? c.abonos : (r.abonos || [])
   }
 }
 
