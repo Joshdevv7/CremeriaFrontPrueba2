@@ -10,3 +10,8 @@
 .crm-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .crm-dialog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:20px}.crm-dialog-head h2{font-size:22px;margin:0;font-weight:750;color:var(--ink)}.crm-dialog-head p{font-size:13px;line-height:1.6;color:var(--ink-soft);margin:5px 0 0}.crm-dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:24px}.crm-close{width:44px;min-width:44px;padding:0}
 @media(prefers-reduced-motion:reduce){.crm-page *{transition:none!important;animation:none!important}}
+
+/* Con un modal abierto la pantalla de fondo no se desplaza (ver utils/bloqueoScroll.js) */
+html.scroll-bloqueado, html.scroll-bloqueado body { overflow: hidden; overscroll-behavior: none; }
+html.scroll-bloqueado ion-content { --overflow: hidden; }
+html.scroll-bloqueado main.main { overflow: hidden !important; }

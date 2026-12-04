@@ -99,7 +99,7 @@
     </template>
 
     <!-- Modal de Kardex / Estado de Cuenta -->
-    <div v-if="modalKardex" class="modal-bg" @click.self="cerrarKardex()">
+    <div v-if="modalKardex" class="modal-bg" v-bloquear-scroll @click.self="cerrarKardex()">
       <div class="modal modal-lg">
         <div class="m-head">
           <div>

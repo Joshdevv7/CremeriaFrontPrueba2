@@ -66,7 +66,6 @@
               <div v-else class="foto-prev"><img :src="fotoPreview" alt="evidencia"><button class="recambiar" @click="tomarFoto()">Cambiar foto</button></div>
             </div>
 
-            <p v-if="error" class="err">{{ error }}</p>
             <button class="cta" :disabled="enviando || !puede" @click="reportar()">{{ enviando ? 'Enviando…' : 'Reportar merma' }}</button>
           </div>
         </template>
@@ -76,6 +75,7 @@
       <BarcodeScanner :show="mostrarScan" @scan="onScan" @close="mostrarScan = false" />
 
       <ExitoOverlay :show="exito" titulo="Merma reportada" :subtitulo="seleccion?.productoNombre" :detalle="exitoDet" cta-texto="Volver al inventario" @done="$router.replace('/app/inventario')" />
+      <ErrorAviso v-model="error" />
     </ion-content>
   </ion-page>
 </template>
@@ -85,6 +85,8 @@ import { useBusqueda, normalizarBusqueda } from '@/composables/useBusqueda'
 import { ref, computed, onMounted } from 'vue'
 import { IonPage, IonContent } from '@ionic/vue'
 import http from '@/api/http'
+import ErrorAviso from '@/components/ErrorAviso.vue'
+import { mensajeError } from '@/utils/errores'
 import { listarPaginas } from '@/api/listarPaginas'
 import { useAuthStore } from '@/stores/auth'
 import ExitoOverlay from '@/components/ExitoOverlay.vue'
@@ -157,7 +159,7 @@ async function reportar() {
     await http.post('/mermas', { productoId: seleccion.value.productoId, pedidoLineaId: null, cantidad: cantidad.value, motivo: motivoFinal.value, fotoUrl, escenario: 0 })
     exitoDet.value = [{ k: 'Cantidad', v: fmt(cantidad.value) }, { k: 'Motivo', v: motivoFinal.value }]
     exito.value = true
-  } catch (e) { error.value = e.response?.data?.mensaje || 'No se pudo reportar la merma.' }
+  } catch (e) { error.value = mensajeError(e, 'No se pudo reportar la merma.') }
   finally { enviando.value = false }
 }
 onMounted(async () => {
@@ -176,7 +178,6 @@ onMounted(async () => {
 
 <style scoped>
 .rm { --background: var(--paper); }
-.err { color: var(--clay); font-size: 13px; font-weight: 600; margin: 10px 2px; }
 .warn { color: var(--clay); font-size: 12.5px; font-weight: 600; margin: 8px 2px 0; }
 .muted { color: var(--muted); padding: 16px 2px; }
 .bar { display: flex; align-items: center; gap: 12px; padding: 14px 18px 10px; }

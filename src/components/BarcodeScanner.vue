@@ -1,6 +1,6 @@
 <template>
   <transition name="fade">
-    <div v-if="show" class="scan-ov" @click.self="cerrar()">
+    <div v-if="show" class="scan-ov" v-bloquear-scroll @click.self="cerrar()">
       <div class="sheet">
         <div class="head">
           <div class="t">Escanear código</div>

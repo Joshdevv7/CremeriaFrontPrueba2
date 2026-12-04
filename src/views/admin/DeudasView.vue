@@ -125,7 +125,7 @@
     </template>
 
     <!-- Modal: Registrar Abono -->
-    <div v-if="modalAbono" class="modal-bg" @click.self="cerrarAbono()">
+    <div v-if="modalAbono" class="modal-bg" v-bloquear-scroll @click.self="cerrarAbono()">
       <div class="modal">
         <div class="m-head">
           <div>
@@ -162,7 +162,7 @@
     </div>
 
     <!-- Modal: Kardex / Historial de Movimientos -->
-    <div v-if="modalKardex" class="modal-bg" @click.self="cerrarKardex()">
+    <div v-if="modalKardex" class="modal-bg" v-bloquear-scroll @click.self="cerrarKardex()">
       <div class="modal modal-lg">
         <div class="m-head">
           <div>

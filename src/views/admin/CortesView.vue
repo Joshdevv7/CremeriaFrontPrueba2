@@ -135,7 +135,7 @@
     </div>
 
     <!-- Modal de DETALLE completo con reimpresión -->
-    <div v-if="detModal" class="modal-bg" @click.self="cerrarDet()">
+    <div v-if="detModal" class="modal-bg" v-bloquear-scroll @click.self="cerrarDet()">
       <div class="modal modal-lg">
         <div class="m-head">
           <div>
@@ -310,7 +310,7 @@
     </div>
 
     <!-- Modal de justificación -->
-    <div v-if="modal" class="modal-bg" @click.self="cerrar()">
+    <div v-if="modal" class="modal-bg" v-bloquear-scroll @click.self="cerrar()">
       <div class="modal">
         <div class="m-head">
           <div>

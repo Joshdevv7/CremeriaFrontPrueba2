@@ -4,6 +4,7 @@ import { createPinia } from 'pinia'
 
 import App from './App.vue'
 import router from './router'
+import { vBloquearScroll } from './utils/bloqueoScroll'
 
 /* CSS base de Ionic */
 import '@ionic/vue/css/core.css'
@@ -21,5 +22,6 @@ const app = createApp(App)
   .use(IonicVue)
   .use(createPinia())
   .use(router)
+  .directive('bloquear-scroll', vBloquearScroll)
 
 router.isReady().then(() => app.mount('#app'))

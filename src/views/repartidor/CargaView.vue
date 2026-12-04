@@ -107,7 +107,6 @@
                 <button :class="{ on: unidadNueva[p.id] === 'caja' }" @click="setUnidadNueva(p.id, 'caja')">Caja ({{ p.piezasPorCaja }})</button>
               </div>
             </div>
-            <p v-if="error" class="err">{{ error }}</p>
             <!-- Barra fija: siempre visible mientras se seleccionan productos -->
             <div class="enviar-bar" :class="{ lista: totalNueva > 0 }">
               <div class="enviar-res" aria-live="polite">
@@ -120,6 +119,16 @@
                 {{ enviando ? 'Enviando…' : `Enviar a autorizar (${totalNueva})` }}
               </button>
               </div>
+            </div>
+          </template>
+
+          <!-- Carga cerrada sin corte: no puede armar otra hasta cortar -->
+          <template v-else-if="cortePendiente">
+            <div class="estado-card pend">
+              <div class="ec-ic"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></div>
+              <div class="ec-t">Tienes un corte pendiente</div>
+              <div class="ec-s">Tu última carga ya está cerrada. Haz tu <b>corte de caja</b> para poder armar la carga de hoy.</div>
+              <button class="primary" @click="irACorte()">Hacer mi corte</button>
             </div>
           </template>
 
@@ -158,7 +167,7 @@
       </div>
 
       <!-- Aviso: la última carga fue rechazada (se muestra una sola vez) -->
-      <div v-if="rechazada" class="corte-bg" role="dialog" aria-modal="true" aria-labelledby="rech-t">
+      <div v-if="rechazada" class="corte-bg" v-bloquear-scroll role="dialog" aria-modal="true" aria-labelledby="rech-t">
         <div class="corte-modal">
           <div class="cm-ic rech"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg></div>
           <div class="cm-t" id="rech-t">Tu carga fue rechazada</div>
@@ -172,8 +181,22 @@
         </div>
       </div>
 
+      <!-- Errores de la carga: siempre visibles, no al final de la lista -->
+      <div v-if="aviso" class="corte-bg" v-bloquear-scroll role="alertdialog" aria-modal="true" aria-labelledby="aviso-t">
+        <div class="corte-modal">
+          <div class="cm-ic rech"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></div>
+          <div class="cm-t" id="aviso-t">{{ aviso.titulo }}</div>
+          <div class="cm-s">{{ aviso.mensaje }}</div>
+          <div v-if="aviso.irCorte" class="cm-actions">
+            <button class="cm-cancel" @click="aviso = null">Cerrar</button>
+            <button class="cm-ok" @click="aviso = null; irACorte()">Hacer mi corte</button>
+          </div>
+          <button v-else class="cm-ok" @click="aviso = null">Entendido</button>
+        </div>
+      </div>
+
       <!-- Confirmación: cerrar carga del día -->
-      <div v-if="confirmarCerrarModal" class="corte-bg">
+      <div v-if="confirmarCerrarModal" class="corte-bg" v-bloquear-scroll>
         <div class="corte-modal">
           <div class="cm-ic warn"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></div>
           <div class="cm-t">¿Cerrar carga del día?</div>
@@ -188,7 +211,7 @@
       </div>
 
       <!-- Recordatorio: al cerrar la carga toca hacer el corte -->
-      <div v-if="recordarCorte" class="corte-bg">
+      <div v-if="recordarCorte" class="corte-bg" v-bloquear-scroll>
         <div class="corte-modal">
           <div class="cm-ic"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></div>
           <div class="cm-t">Carga cerrada</div>
@@ -205,6 +228,7 @@ import { useBusqueda, normalizarBusqueda, coincideBusqueda } from '@/composables
 import { ref, reactive, computed, onMounted } from 'vue'
 import { IonPage, IonContent, onIonViewWillEnter } from '@ionic/vue'
 import http from '@/api/http'
+import { mensajeError } from '@/utils/errores'
 import { listarPaginas } from '@/api/listarPaginas'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -238,7 +262,15 @@ function maxNueva(p) { return unidadNueva[p.id] === 'caja' ? Math.floor(p.stockA
 function setUnidadNueva(pid, u) { unidadNueva[pid] = u; nueva[pid] = 0 }
 const { buscar: busqueda, termino: terminoBusqueda } = useBusqueda('')
 const enviando = ref(false)
-const error = ref('')
+const aviso = ref(null) // { titulo, mensaje, irCorte }
+const cortePendiente = ref(false)
+// Muestra el error del servidor en un modal; si el bloqueo es por el corte, ofrece ir a hacerlo
+function mostrarError(titulo, e, porDefecto) {
+  const mensaje = mensajeError(e, porDefecto)
+  const irCorte = /corte/i.test(mensaje)
+  if (irCorte) cortePendiente.value = true
+  aviso.value = { titulo, mensaje, irCorte }
+}
 const bodyRef = ref(null)
 const recordarCorte = ref(false)
 const money = (n) => '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 0 })
@@ -267,7 +299,13 @@ function setNueva(id, val) {
   if (p) n = Math.min(n, maxNueva(p))
   nueva[id] = n
 }
-function iniciarCreacion() { creando.value = true; tab.value = 1 }
+function iniciarCreacion() {
+  if (cortePendiente.value) {
+    aviso.value = { titulo: 'Corte pendiente', mensaje: 'Haz tu corte de caja antes de armar otra carga.', irCorte: true }
+    return
+  }
+  creando.value = true; tab.value = 1
+}
 function cancelarCreacion() {
   creando.value = false
   Object.keys(nueva).forEach((k) => delete nueva[k])
@@ -286,8 +324,8 @@ function cerrarAvisoRechazo(armarNueva) {
   if (armarNueva) iniciarCreacion()
 }
 async function cargarCarga() {
-  cargaCargando.value = true; error.value = ''
-  carga.value = null; pendiente.value = null; rechazada.value = null
+  cargaCargando.value = true
+  carga.value = null; pendiente.value = null; rechazada.value = null; cortePendiente.value = false
   try {
     // 1) ¿Tiene carga abierta?
     try {
@@ -299,14 +337,18 @@ async function cargarCarga() {
       if (e.response?.status !== 404) throw e
     }
     // 2) Buscar pendiente; avisar del rechazo solo si es la carga más reciente y no se ha visto
-    const { data } = await http.get('/cargas', { params: { repartidorId: auth.usuarioId, tamano: 10 } })
+    const [{ data }, corte] = await Promise.all([
+      http.get('/cargas', { params: { repartidorId: auth.usuarioId, tamano: 10 } }),
+      http.get('/cortes/resumen', { params: { repartidorId: auth.usuarioId } }).catch(() => null)
+    ])
+    cortePendiente.value = !!(corte?.data?.hayCargaPorCortar && !corte.data.yaTieneCorte)
     const items = data.items || []
     const activa = items.find((c) => c.estado === 'PendienteAutorizacion')
     const ultima = items[0]
     if (activa) pendiente.value = activa
     else if (ultima?.estado === 'Rechazada' && !rechazosVistos().includes(ultima.id)) rechazada.value = ultima
   } catch (e) {
-    error.value = e.response?.data?.mensaje || 'No se pudo cargar.'
+    mostrarError('No se pudo cargar tu información', e, 'No se pudo cargar tu carga.')
   } finally { cargaCargando.value = false }
 }
 async function cargarProductos() {
@@ -323,7 +365,6 @@ function construirLineas() {
 }
 // Enviar la carga nueva a autorizar
 async function enviarCarga() {
-  error.value = ''
   const lineas = construirLineas()
   if (!lineas.length) return
   enviando.value = true
@@ -333,18 +374,19 @@ async function enviarCarga() {
     creando.value = false
     await cargarCarga()
   } catch (e) {
-    error.value = e.response?.data?.mensaje || 'No se pudo enviar la carga.'
+    mostrarError('No se pudo enviar la carga', e, 'No se pudo enviar la carga.')
+    if (cortePendiente.value) cancelarCreacion()
   } finally { enviando.value = false }
 }
 async function cerrarCarga() {
-  enviando.value = true; error.value = ''
+  enviando.value = true
   try {
     await http.post(`/cargas/${carga.value.id}/cerrar`)
     await cargarCarga()
     // Cerrar la carga obliga a hacer el corte: se lo recordamos para que no se le olvide.
     recordarCorte.value = true
   } catch (e) {
-    error.value = e.response?.data?.mensaje || 'No se pudo cerrar la carga.'
+    mostrarError('No se pudo cerrar la carga', e, 'No se pudo cerrar la carga.')
   } finally { enviando.value = false }
 }
 function irACorte() { recordarCorte.value = false; router.push('/app/corte') }
@@ -354,7 +396,6 @@ onIonViewWillEnter(() => { if (!cargaCargando.value) cargarCarga() })
 <style scoped>
 .cg { --background: var(--paper); --padding-top: 0; --padding-bottom: 0; }
 .muted { color: var(--muted); text-align: center; margin-top: 30px; }
-.err { color: var(--clay); font-size: 13px; font-weight: 600; margin: 10px 4px; text-align: center; }
 .bar { display: flex; align-items: center; gap: 12px; padding: 14px 18px 10px; }
 .bar .ttl { flex: 1; }
 .bar .ttl .s { font-size: 11.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--pine); }

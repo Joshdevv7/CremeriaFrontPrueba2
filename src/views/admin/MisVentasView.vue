@@ -153,7 +153,7 @@
     </p>
 
     <!-- Modal: Cancelar venta completa -->
-    <div v-if="cancelarModal" class="modal-bg" @click.self="cerrarModalCancelar()">
+    <div v-if="cancelarModal" class="modal-bg" v-bloquear-scroll @click.self="cerrarModalCancelar()">
       <div class="modal">
         <div class="m-head m-head-warn">
           <div>

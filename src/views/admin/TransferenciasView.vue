@@ -111,7 +111,7 @@
     <p v-if="!cargando && itemsFiltrados.length" class="cuenta">{{ itemsFiltrados.length }} transferencia(s) · página {{ pagina }} de {{ totalPaginas }}</p>
 
     <!-- Modal: capturar folio de un pago pendiente -->
-    <div v-if="modal" class="modal-bg" @click.self="cerrar()">
+    <div v-if="modal" class="modal-bg" v-bloquear-scroll @click.self="cerrar()">
       <div class="modal">
         <div class="m-head">
           <div>

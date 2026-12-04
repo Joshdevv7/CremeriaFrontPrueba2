@@ -17,7 +17,7 @@
             <div class="who"><div class="n">{{ auth.usuario?.nombre }}</div><div class="r">Dueño</div></div>
           </div>
         </aside>
-        <div class="scrim" :class="{ show: navAbierto }" @click="navAbierto = false"></div>
+        <div class="scrim" :class="{ show: navAbierto }" v-bloquear-scroll="navAbierto" @click="navAbierto = false"></div>
 
         <!-- MAIN -->
         <main class="main">

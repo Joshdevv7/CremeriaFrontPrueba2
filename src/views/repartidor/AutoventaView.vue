@@ -278,7 +278,6 @@
           <span>{{ step === 1 ? 'Total estimado' : step === 2 ? 'Total a liquidar' : 'Total final' }}</span>
           <b>{{ money(total) }}</b>
         </div>
-        <p v-if="error" class="err">{{ error }}</p>
         
         <div class="nav-acts">
           <button v-if="step > 1" class="btn-prev" @click="back()" :disabled="enviando">
@@ -293,7 +292,7 @@
       </div>
 
       <!-- ÉXITO + TICKET -->
-      <div class="done-view" :class="{ show: exito }">
+      <div class="done-view" :class="{ show: exito }" v-bloquear-scroll="exito">
         <div class="check"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></div>
         <h2>Venta registrada</h2>
         <p>{{ nombreMostrar }} · {{ ticket ? metodoTxt(ticket.metodoPago) : '' }}</p>
@@ -334,6 +333,7 @@
         </div>
         <p v-if="printMsg" class="print-msg">{{ printMsg }}</p>
       </div>
+      <ErrorAviso v-model="error" />
     </ion-content>
   </ion-page>
 </template>
@@ -345,6 +345,8 @@ import { useRouter } from 'vue-router'
 import { IonPage, IonContent, IonIcon } from '@ionic/vue'
 import { cashOutline, swapHorizontalOutline, cardOutline, timeOutline, swapHorizontal } from 'ionicons/icons'
 import http from '@/api/http'
+import ErrorAviso from '@/components/ErrorAviso.vue'
+import { mensajeError } from '@/utils/errores'
 import { listarPaginas } from '@/api/listarPaginas'
 import PrecioEspecial from '@/components/PrecioEspecial.vue'
 import { precioAplicado, precioEspecialValido, datosPrecioEspecial } from '@/utils/precioEspecial'
@@ -688,7 +690,7 @@ async function vender() {
     exito.value = true
     imprimirAuto()
   } catch (e) {
-    error.value = e.response?.data?.mensaje || 'No se pudo registrar la venta.'
+    error.value = mensajeError(e, 'No se pudo registrar la venta.')
   } finally {
     enviando.value = false
   }
@@ -802,7 +804,6 @@ onMounted(async () => {
 
 <style scoped>
 .av { --background: var(--paper); }
-.err { color: var(--clay); font-size: 13px; font-weight: 600; margin: 8px 2px; }
 .muted { color: var(--muted); padding: 16px 2px; }
 .muted2 { color: var(--muted); font-size: 13px; padding: 8px 2px; }
 

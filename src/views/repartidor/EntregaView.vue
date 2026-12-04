@@ -250,7 +250,6 @@
             </div>
             <p v-if="ubicMsg" class="ubicli-msg" :class="ubicTipo">{{ ubicMsg }}</p>
 
-            <p v-if="error" class="err">{{ error }}</p>
           </div>
         </div>
 
@@ -271,7 +270,7 @@
       <div v-else class="loader">{{ error || 'No se encontró el pedido.' }}</div>
 
       <!-- ÉXITO -->
-      <div class="done-view" :class="{ show: done }">
+      <div class="done-view" :class="{ show: done }" v-bloquear-scroll="done">
         <div class="check"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></div>
         <h2>Entrega confirmada</h2>
         <p>{{ pedido?.clienteNombre }} · {{ resultadoEstado }}</p>
@@ -298,7 +297,7 @@
       </div>
 
       <!-- MODAL DE CAPTURA DE ABONO EN ENTREGA -->
-      <div v-if="modalAbonoVisible" class="modal-backdrop">
+      <div v-if="modalAbonoVisible" class="modal-backdrop" v-bloquear-scroll>
         <div class="modal-sheet">
           <div class="ms-handle"></div>
           <div class="ms-head">
@@ -381,7 +380,7 @@
       </div>
 
       <!-- MODAL DE ÉXITO DE ABONO (RECIBO Y COMPROBANTES) -->
-      <div v-if="abonoExito" class="modal-backdrop">
+      <div v-if="abonoExito" class="modal-backdrop" v-bloquear-scroll>
         <div class="modal-sheet exito-sheet">
           <div class="exito-icon"><CrmIcon name="check" /></div>
           <div class="exito-title">¡Abono registrado!</div>
@@ -423,6 +422,7 @@
           <button class="btn-close-exito" :disabled="imprimiendoTicketAbono" @click="abonoExito = null">Aceptar</button>
         </div>
       </div>
+      <ErrorAviso v-model="error" />
     </ion-content>
   </ion-page>
 </template>
@@ -435,6 +435,8 @@ import { usePrecargaEfectivo } from '@/composables/usePrecargaEfectivo'
 import { useRoute, useRouter } from 'vue-router'
 import { IonPage, IonContent } from '@ionic/vue'
 import http from '@/api/http'
+import ErrorAviso from '@/components/ErrorAviso.vue'
+import { mensajeError } from '@/utils/errores'
 import PrecioEspecial from '@/components/PrecioEspecial.vue'
 import AuditoriaPrecios from '@/components/AuditoriaPrecios.vue'
 import { precioAplicado, precioEspecialValido, datosPrecioEspecial, cargarPrecioEspecial } from '@/utils/precioEspecial'
@@ -775,7 +777,7 @@ const reprogramado = ref(false)
 async function reprogramar() {
   reprogramando.value = true; error.value = ''
   try { await http.post(`/pedidos/${pedido.value.id}/reprogramar`); reprogramado.value = true }
-  catch (e) { error.value = e.response?.data?.mensaje || 'No se pudo reprogramar.' }
+  catch (e) { error.value = mensajeError(e, 'No se pudo reprogramar.') }
   finally { reprogramando.value = false }
 }
 
@@ -822,7 +824,7 @@ async function confirmar() {
     done.value = true
     imprimirAuto()
   } catch (e) {
-    error.value = e.response?.data?.mensaje || 'No se pudo confirmar la entrega.'
+    error.value = mensajeError(e, 'No se pudo confirmar la entrega.')
   } finally {
     enviando.value = false
   }
@@ -934,7 +936,7 @@ onMounted(async () => {
       })
     })
   } catch (e) {
-    error.value = e.response?.data?.mensaje || 'No se pudo cargar el pedido.'
+    error.value = mensajeError(e, 'No se pudo cargar el pedido.')
   } finally {
     cargando.value = false
   }
@@ -945,7 +947,6 @@ onMounted(async () => {
 .ec { --background: var(--paper); --padding-top: 0; --padding-bottom: 0; }
 .shell { display: flex; flex-direction: column; height: 100%; }
 .loader { padding: 60px 24px; text-align: center; color: var(--muted); font-weight: 600; }
-.err { color: var(--clay); font-size: 13px; font-weight: 600; margin: 12px 4px 0; }
 
 /* app bar */
 .bar { display: flex; align-items: center; gap: 12px; padding: 14px 18px 12px; flex: 0 0 auto; }

@@ -1,6 +1,6 @@
 <template>
   <transition name="exito-fade">
-    <div v-if="show" class="exito">
+    <div v-if="show" class="exito" v-bloquear-scroll>
       <div class="card">
         <div class="check"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></div>
         <h2>{{ titulo }}</h2>

@@ -18,7 +18,7 @@
             <div class="who"><div class="n">{{ auth.usuario?.nombre }}</div><div class="r">{{ auth.esVendedor ? 'Vendedor' : 'Administrador' }}</div></div>
           </button>
         </aside>
-        <div class="scrim" :class="{ show: navAbierto }" @click="cerrarNav" aria-hidden="true"></div>
+        <div class="scrim" :class="{ show: navAbierto }" v-bloquear-scroll="navAbierto" @click="cerrarNav" aria-hidden="true"></div>
 
         <!-- MAIN -->
         <main class="main" :class="{ 'sin-nav-inferior': route.meta.ocultarNavegacionMovil }" :inert="navAbierto ? true : undefined">

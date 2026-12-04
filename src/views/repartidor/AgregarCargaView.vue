@@ -60,10 +60,10 @@
       <BarcodeScanner :show="mostrarScan" continuo @scan="onScan" @close="mostrarScan = false" />
       <div class="footer" v-if="!sinCarga && !cargando && !exito && !pendiente">
         <div class="resumen"><b>{{ totalItems }}</b> producto(s) a solicitar</div>
-        <p v-if="error" class="err">{{ error }}</p>
         <button class="cta" :disabled="enviando || totalItems === 0" @click="agregar()">{{ enviando ? 'Enviando…' : 'Enviar a autorizar' }}</button>
       </div>
       <ExitoOverlay :show="exito" titulo="Solicitud enviada" subtitulo="El admin debe autorizarla" :detalle="exitoDet" cta-texto="Volver al inventario" @done="$router.replace('/app/inventario')" />
+      <ErrorAviso v-model="error" />
     </ion-content>
   </ion-page>
 </template>
@@ -72,6 +72,8 @@ import { useBusqueda, coincideBusqueda } from '@/composables/useBusqueda'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { IonPage, IonContent } from '@ionic/vue'
 import http from '@/api/http'
+import ErrorAviso from '@/components/ErrorAviso.vue'
+import { mensajeError } from '@/utils/errores'
 import { listarPaginas } from '@/api/listarPaginas'
 import { useAuthStore } from '@/stores/auth'
 import ExitoOverlay from '@/components/ExitoOverlay.vue'
@@ -124,7 +126,7 @@ async function agregar() {
     await http.post('/cargas/reabastecer', { lineas })
     exitoDet.value = [{ k: 'Productos', v: String(lineas.length) }, { k: 'Piezas', v: fmt(lineas.reduce((s, l) => s + l.cantidad, 0)) }]
     exito.value = true
-  } catch (e) { error.value = e.response?.data?.mensaje || 'No se pudo enviar la solicitud.' }
+  } catch (e) { error.value = mensajeError(e, 'No se pudo enviar la solicitud.') }
   finally { enviando.value = false }
 }
 onMounted(async () => {
@@ -145,7 +147,6 @@ onMounted(async () => {
 </script>
 <style scoped>
 .ac { --background: var(--paper); }
-.err { color: var(--clay); font-size: 13px; font-weight: 600; margin: 8px 2px; }
 .muted { color: var(--muted); padding: 16px 2px; }
 .bar { display: flex; align-items: center; gap: 12px; padding: 14px 18px 10px; }
 .iconbtn { width: 40px; height: 40px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; cursor: pointer; flex: 0 0 auto; }

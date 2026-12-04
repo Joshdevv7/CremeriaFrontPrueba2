@@ -169,7 +169,6 @@
           </div>
         </div>
         <p v-if="resumen.yaTieneCorte" class="cerrado">Esta carga ya tiene su corte.</p>
-        <p v-if="error" class="err">{{ error }}</p>
       </div>
       <div v-else-if="cargando" class="loader">Calculando el corte…</div>
       <div v-else class="loader">{{ error || 'No se pudo cargar el corte.' }}</div>
@@ -180,7 +179,7 @@
         </button>
       </div>
       <!-- éxito -->
-      <div class="done" :class="{ show: done }" v-if="corte">
+      <div class="done" :class="{ show: done }" v-if="corte" v-bloquear-scroll="done">
         <div class="check"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></div>
         <h2>Corte cerrado</h2>
         <p>{{ corte.repartidorNombre }} · Carga #{{ corte.cargaId }} · {{ fechaCorte }}</p>
@@ -206,6 +205,7 @@
         </div>
         <p v-if="printMsg" class="print-msg">{{ printMsg }}</p>
       </div>
+      <ErrorAviso v-model="error" />
     </ion-content>
   </ion-page>
 </template>
@@ -214,6 +214,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { IonPage, IonContent, onIonViewWillEnter } from '@ionic/vue'
 import http from '@/api/http'
+import ErrorAviso from '@/components/ErrorAviso.vue'
+import { mensajeError } from '@/utils/errores'
 import { useAuthStore } from '@/stores/auth'
 import { imprimirCorte } from '@/services/printer'
 
@@ -295,7 +297,7 @@ async function cargar() {
       cashStr.value = Number(data.efectivoEsperado || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     }
   } catch (e) {
-    error.value = e.response?.data?.mensaje || 'No se pudo cargar el corte.'
+    error.value = mensajeError(e, 'No se pudo cargar el corte.')
   } finally { cargando.value = false }
 }
 async function cerrar() {
@@ -311,7 +313,7 @@ async function cerrar() {
     done.value = true
     imprimirAuto()
   } catch (e) {
-    error.value = e.response?.data?.mensaje || 'No se pudo cerrar el corte.'
+    error.value = mensajeError(e, 'No se pudo cerrar el corte.')
   } finally { enviando.value = false }
 }
 
@@ -370,7 +372,6 @@ onIonViewWillEnter(() => { if (!cargando.value && !done.value) cargar() })
 <style scoped>
 .ct { --background: var(--paper); --padding-top: 0; --padding-bottom: 0; }
 .loader { padding: 60px 24px; text-align: center; color: var(--muted); font-weight: 600; }
-.err { color: var(--clay); font-size: 13px; font-weight: 600; margin: 12px 4px; text-align: center; }
 .cerrado { color: var(--pine); font-size: 13.5px; font-weight: 700; text-align: center; margin: 16px 4px; }
 .vacio { text-align: center; padding: 70px 26px; }
 .v-ic { width: 64px; height: 64px; border-radius: 18px; margin: 0 auto 16px; display: grid; place-items: center; background: var(--pine-tint); }

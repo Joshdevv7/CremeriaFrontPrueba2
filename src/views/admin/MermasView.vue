@@ -128,7 +128,7 @@
 
     <!-- MODAL DE AUDITORÍA Y ACCIÓN -->
     <transition name="modal">
-      <div v-if="sel" class="overlay" @click.self="cerrar()">
+      <div v-if="sel" class="overlay" v-bloquear-scroll @click.self="cerrar()">
         <div class="modal">
           <div class="mhead">
             <div>

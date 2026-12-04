@@ -120,7 +120,7 @@
 
       <Teleport to="body" v-if="$route.path === '/app/cobranza'">
       <!-- MODAL DE CAPTURA DE ABONO -->
-      <div v-if="modalAbono" class="modal-backdrop">
+      <div v-if="modalAbono" class="modal-backdrop" v-bloquear-scroll>
         <div class="modal-sheet">
           <div class="ms-handle"></div>
           <div class="ms-head">
@@ -203,7 +203,7 @@
       </div>
 
       <!-- MODAL DE ÉXITO DE ABONO (RECIBO Y COMPROBANTES) -->
-      <div v-if="abonoExito" class="modal-backdrop">
+      <div v-if="abonoExito" class="modal-backdrop" v-bloquear-scroll>
         <div class="modal-sheet exito-sheet">
           <div class="exito-icon"><CrmIcon name="check" /></div>
           <div class="exito-title">{{ abonoExito.reimpresion ? 'Comprobante de abono' : '¡Abono registrado!' }}</div>
@@ -256,7 +256,7 @@
       </div>
 
       <!-- MODAL DE KARDEX / ESTADO DE CUENTA -->
-      <div v-if="modalKardex && !abonoExito" class="modal-backdrop">
+      <div v-if="modalKardex && !abonoExito" class="modal-backdrop" v-bloquear-scroll>
         <div class="modal-sheet kardex-sheet">
           <div class="ms-handle"></div>
           <div class="ms-head">
