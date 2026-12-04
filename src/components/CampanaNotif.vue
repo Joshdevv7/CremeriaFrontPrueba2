@@ -5,7 +5,7 @@
       <span v-if="notif.noLeidas > 0" class="badge">{{ notif.noLeidas > 9 ? '9+' : notif.noLeidas }}</span>
     </button>
     <transition name="drop">
-      <div v-if="abierto" class="panel">
+      <div v-if="abierto" class="panel" v-bloquear-scroll>
         <div class="phead">
           <span>Notificaciones</span>
           <button v-if="notif.noLeidas > 0" class="leer" @click="notif.marcarTodas()">Marcar leídas</button>
@@ -114,7 +114,7 @@ onUnmounted(() => document.removeEventListener('click', fuera))
 .phead { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .phead span { font-family: "Bricolage Grotesque"; font-weight: 700; font-size: 15px; }
 .leer { background: none; border: none; color: var(--pine); font-family: "Hanken Grotesk"; font-weight: 700; font-size: 12.5px; cursor: pointer; }
-.plist { max-height: 54vh; overflow: auto; }
+.plist { max-height: 54vh; overflow: auto; overscroll-behavior: contain; }
 .vacio { padding: 26px 16px; text-align: center; color: var(--muted); font-size: 13px; font-weight: 500; }
 .item { display: flex; align-items: flex-start; gap: 11px; padding: 13px 16px; border-bottom: 1px solid var(--line); cursor: pointer; transition: background .12s; }
 .item:last-child { border-bottom: none; }

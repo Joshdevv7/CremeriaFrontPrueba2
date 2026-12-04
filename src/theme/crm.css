@@ -15,3 +15,5 @@
 html.scroll-bloqueado, html.scroll-bloqueado body { overflow: hidden; overscroll-behavior: none; }
 html.scroll-bloqueado ion-content { --overflow: hidden; }
 html.scroll-bloqueado main.main { overflow: hidden !important; }
+/* El nav inferior de admin/vendedor vive fuera del contenido y quedaba encima de los modales */
+html.scroll-bloqueado .botnav { display: none !important; }
